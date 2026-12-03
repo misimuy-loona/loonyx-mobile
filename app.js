@@ -6,6 +6,11 @@ const DEFAULT_SYSTEM_PROMPT =
   "Evita traducciones literales del inglés, relleno o tono robótico. " +
   "Mantén coherencia narrativa, profundidad emocional y fidelidad a los personajes.";
 
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
 let currentChatId = null;
 let pendingImages = [];
 let pendingTextFiles = [];
@@ -206,19 +211,69 @@ function compressImage(file, maxSide = 1280, quality = 0.82) {
   });
 }
 
+async function extractPdfText(file) {
+  if (!window.pdfjsLib) return '[Librería PDF no cargada. Verifica tu conexión a internet.]';
+  const buffer = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const page = await pdf.getPage(i);
+    const content = await page.getTextContent();
+    const strings = content.items.map(item => item.str);
+    const pageTxt = strings.join(' ').replace(/\s+/g, ' ').trim();
+    if (pageTxt) pages.push(`[Página ${i}]\n${pageTxt}`);
+  }
+  return pages.join('\n\n') || '[El PDF no contiene texto seleccionable]';
+}
+
+async function extractDocxText(file) {
+  if (!window.JSZip) return '[Librería DOCX no cargada. Verifica tu conexión a internet.]';
+  const buffer = await file.arrayBuffer();
+  const zip = await JSZip.loadAsync(buffer);
+  const xmlFile = zip.file('word/document.xml');
+  if (!xmlFile) return '[Documento Word inválido o vacío]';
+  const xmlText = await xmlFile.async('text');
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(xmlText, 'application/xml');
+  const paragraphs = Array.from(doc.getElementsByTagName('w:p'))
+    .map(p => Array.from(p.getElementsByTagName('w:t')).map(t => t.textContent).join(''))
+    .filter(line => line.trim().length > 0);
+  return paragraphs.join('\n') || '[El documento Word está vacío]';
+}
+
 async function addFileItem(file) {
   if (!file) return;
-  if (file.type.startsWith('image/')) {
-    const compressed = await compressImage(file);
-    pendingImages.push(compressed);
-    renderPreviewBar();
-  } else {
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingTextFiles.push({ name: file.name, content: reader.result });
+  const statusEl = document.getElementById('status');
+  const lower = file.name.toLowerCase();
+
+  try {
+    if (file.type.startsWith('image/')) {
+      const compressed = await compressImage(file);
+      pendingImages.push(compressed);
       renderPreviewBar();
-    };
-    reader.readAsText(file);
+    } else if (lower.endsWith('.pdf')) {
+      statusEl.innerText = 'LEYENDO PDF...';
+      const txt = await extractPdfText(file);
+      pendingTextFiles.push({ name: file.name, content: txt });
+      renderPreviewBar();
+      statusEl.innerText = 'READY';
+    } else if (lower.endsWith('.docx')) {
+      statusEl.innerText = 'LEYENDO DOCX...';
+      const txt = await extractDocxText(file);
+      pendingTextFiles.push({ name: file.name, content: txt });
+      renderPreviewBar();
+      statusEl.innerText = 'READY';
+    } else {
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingTextFiles.push({ name: file.name, content: reader.result });
+        renderPreviewBar();
+      };
+      reader.readAsText(file);
+    }
+  } catch (err) {
+    statusEl.innerText = 'ERR';
+    alert('Error al leer ' + file.name + ': ' + err.message);
   }
 }
 
@@ -285,10 +340,18 @@ async function sendMessage() {
 
   const imgsToSend = [...pendingImages];
   const filesToSend = [...pendingTextFiles];
+  const eco = cfg.economy_mode !== false;
+  const maxDocChars = eco ? 14000 : 45000;
 
   let fullUserText = text;
   if (filesToSend.length > 0) {
-    const block = filesToSend.map(f => `--- ARCHIVO: ${f.name} ---\n${f.content}\n--- FIN ${f.name} ---`).join('\n\n');
+    const block = filesToSend.map(f => {
+      let body = f.content || '';
+      if (body.length > maxDocChars) {
+        body = body.slice(0, maxDocChars) + `\n\n... [Texto recortado a ${maxDocChars} caracteres por Modo Ahorro]`;
+      }
+      return `--- DOCUMENTO: ${f.name} ---\n${body}\n--- FIN ${f.name} ---`;
+    }).join('\n\n');
     fullUserText = text ? `${text}\n\n${block}` : block;
   }
 
@@ -324,7 +387,6 @@ async function sendMessage() {
   const apiMessages = [];
   if (cfg.system_prompt) apiMessages.push({ role: 'system', content: cfg.system_prompt });
 
-  const eco = cfg.economy_mode !== false;
   const maxHist = parseInt(cfg.max_history, 10) || 10;
   const slice = eco ? chat.messages.slice(-maxHist) : chat.messages;
 
