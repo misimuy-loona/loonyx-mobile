@@ -45,8 +45,8 @@
     <div id="input-wrap">
       <div id="preview-bar"></div>
       <div class="input-box">
-        <input type="file" id="file-input" multiple accept="image/*,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
-        <button class="icon-btn" title="Adjuntar fotos o texto" onclick="document.getElementById('file-input').click()">+</button>
+        <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
+        <button class="icon-btn" title="Adjuntar fotos, PDF, Word o texto" onclick="document.getElementById('file-input').click()">+</button>
         <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
         <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
       </div>
@@ -73,6 +73,8 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="app.js?v=2"></script>
 </body>
 </html>
