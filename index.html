@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#07080d">
+  <title>Loonyx Mobile</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.png">
+  <link rel="apple-touch-icon" href="icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
+
+  <div id="sidebar">
+    <div class="brand-header">
+      <span class="brand-title">LOONYX MOBILE</span>
+      <span class="brand-tag">PWA // API</span>
+    </div>
+    <button class="btn-new" onclick="newChat()">+ Nueva sesión</button>
+    <div id="chat-list"></div>
+    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & API</button>
+  </div>
+
+  <div id="main">
+    <div id="topbar">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+        <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()">☰</button>
+        <select id="model-select" onchange="saveModel()">
+          <option value="dealignai/GLM-5.3-Flash-UNCENSORED-TEE">GLM 5.3 Flash ($0.12/$0.45)</option>
+          <option value="coder3101/gemma-4-31b-it-heretic-TEE">Gemma 4 31B ($0.12/$0.37)</option>
+          <option value="dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">DeepSeek V4.1 ($0.25/$1.07)</option>
+          <option value="orcarouter/Qwen3.8-27B-Uncensored">Qwen 3.8 27B Uncensored</option>
+        </select>
+      </div>
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
+        <span id="status">READY</span>
+      </div>
+    </div>
+
+    <div id="messages"></div>
+
+    <div id="input-wrap">
+      <div id="preview-bar"></div>
+      <div class="input-box">
+        <input type="file" id="file-input" multiple accept="image/*,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
+        <button class="icon-btn" title="Adjuntar fotos o texto" onclick="document.getElementById('file-input').click()">+</button>
+        <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
+        <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal">
+    <div class="modal-card">
+      <h3>// Configuración Chutes (Local)</h3>
+      <label>CHUTES API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
+      <input type="password" id="cfg-key" placeholder="cpk_...">
+      <label>MODELO PERSONALIZADO (OPCIONAL)</label>
+      <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/GLM-5.3-Flash-UNCENSORED-TEE">
+      <label>TEMPERATURE (0.7 RECOMENDADO)</label>
+      <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
+      <label>MENSAJES EN MODO AHORRO (VENTANA DE MEMORIA)</label>
+      <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
+      <label>SYSTEM PROMPT (DIRECTIVA BASE)</label>
+      <textarea id="cfg-sys" rows="4"></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
+        <button class="btn-settings" onclick="closeSettings()">Cancelar</button>
+        <button class="btn-new" onclick="saveSettings()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
