@@ -414,12 +414,13 @@ async function sendMessage() {
       headers: {
         'Authorization': `Bearer ${cfg.api_key}`,
         'Content-Type': 'application/json'
-      },
+      },      
       body: JSON.stringify({
         model,
         messages: apiMessages,
         temperature: cfg.temperature ?? 0.7,
-        max_tokens: eco ? 4096 : 8192,
+        max_tokens: eco ? 8192 : 16384,
+        reasoning_effort: 'low',
         stream: true
       })
     });
