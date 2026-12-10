@@ -1,10 +1,51 @@
-const STORAGE_CFG = 'loonyx_mobile_cfg_v1';
+const STORAGE_CFG = 'loonyx_mobile_cfg_v2';
+const LEGACY_CFG = 'loonyx_mobile_cfg_v1';
 const STORAGE_CHATS = 'loonyx_mobile_chats_v1';
+
+// === CONFIGURACIÓN DE DOCUMENTOS LARGOS (+40 PÁGINAS) ===
+const CHUNK_SIZE = 2800;         // ~700 tokens por fragmento
+const CHUNK_OVERLAP = 350;       // Solapamiento entre bloques
+const DIRECT_SEND_LIMIT = 28000; // < ~12 páginas se manda directo; mayor entra al Document Vault
 
 const DEFAULT_SYSTEM_PROMPT =
   "Conversa siempre en español natural, directo y fluido. " +
   "Evita traducciones literales del inglés, relleno o tono robótico. " +
   "Mantén coherencia narrativa, profundidad emocional y fidelidad a los personajes.";
+
+const PROVIDERS = {
+  gemini: {
+    label: 'GOOGLE AI STUDIO API KEY (FREE / BLOCK_NONE)',
+    placeholderKey: 'AIzaSy...',
+    placeholderModel: 'ej: gemini-3.8-flash o gemini-4-hydrogen',
+    defaultModel: 'gemini-3.8-flash',
+    models: [
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash (Free / BLOCK_NONE)' },
+      { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen (Narrativa / Lore)' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite (Cuota alta)' }
+    ]
+  },
+  chutes: {
+    label: 'CHUTES API KEY (UNCENSORED)',
+    placeholderKey: 'cpk_...',
+    placeholderModel: 'ej: dealignai/GLM-5.3-Flash-UNCENSORED-TEE',
+    defaultModel: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE',
+    models: [
+      { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored' },
+      { id: 'coder3101/gemma-4-31b-it-heretic-TEE', name: 'Gemma 4 31B Heretic' },
+      { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored' },
+      { id: 'orcarouter/Qwen3.8-27B-Uncensored', name: 'Qwen 3.8 27B Uncensored' }
+    ]
+  },
+  custom: {
+    label: 'API KEY DEL SERVIDOR PERSONALIZADO',
+    placeholderKey: 'sk-...',
+    placeholderModel: 'ej: local-model / venice-uncensored',
+    defaultModel: 'local-model',
+    models: [
+      { id: 'local-model', name: 'Modelo por defecto (Endpoint)' }
+    ]
+  }
+};
 
 if (window.pdfjsLib) {
   pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -18,47 +59,109 @@ let isGenerating = false;
 let economyMode = true;
 
 window.addEventListener('DOMContentLoaded', () => {
+  migrateLegacyConfig();
   const cfg = getConfig();
-  if (cfg.model) document.getElementById('model-select').value = cfg.model;
+  populateTopModelSelect(cfg.active_provider);
   economyMode = cfg.economy_mode !== false;
   updateEconomyButton();
   initApp();
 });
 
-function getConfig() {
-  const base = {
-    api_key: '',
-    model: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE',
-    custom_model: '',
+function migrateLegacyConfig() {
+  if (localStorage.getItem(STORAGE_CFG)) return;
+  try {
+    const old = JSON.parse(localStorage.getItem(LEGACY_CFG) || 'null');
+    if (!old) return;
+    const migrated = getDefaultConfig();
+    migrated.active_provider = 'chutes';
+    migrated.temperature = old.temperature ?? 0.7;
+    migrated.system_prompt = old.system_prompt || DEFAULT_SYSTEM_PROMPT;
+    migrated.economy_mode = old.economy_mode !== false;
+    migrated.max_history = old.max_history || 10;
+    migrated.profiles.chutes.api_key = (old.api_key || '').trim();
+    migrated.profiles.chutes.model = old.model || PROVIDERS.chutes.defaultModel;
+    migrated.profiles.chutes.custom_model = (old.custom_model || '').trim();
+    localStorage.setItem(STORAGE_CFG, JSON.stringify(migrated));
+  } catch {}
+}
+
+function getDefaultConfig() {
+  return {
+    active_provider: 'gemini',
     temperature: 0.7,
     system_prompt: DEFAULT_SYSTEM_PROMPT,
     economy_mode: true,
-    max_history: 10
+    max_history: 10,
+    profiles: {
+      gemini: {
+        api_key: '',
+        model: PROVIDERS.gemini.defaultModel,
+        custom_model: '',
+        custom_url: ''
+      },
+      chutes: {
+        api_key: '',
+        model: PROVIDERS.chutes.defaultModel,
+        custom_model: '',
+        custom_url: 'https://llm.chutes.ai/v1/chat/completions'
+      },
+      custom: {
+        api_key: '',
+        model: PROVIDERS.custom.defaultModel,
+        custom_model: '',
+        custom_url: ''
+      }
+    }
   };
+}
+
+function getConfig() {
+  const base = getDefaultConfig();
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_CFG) || '{}');
-    return { ...base, ...saved };
+    return {
+      ...base,
+      ...saved,
+      profiles: {
+        gemini: { ...base.profiles.gemini, ...(saved.profiles?.gemini || {}) },
+        chutes: { ...base.profiles.chutes, ...(saved.profiles?.chutes || {}) },
+        custom: { ...base.profiles.custom, ...(saved.profiles?.custom || {}) }
+      }
+    };
   } catch {
     return base;
   }
 }
 
-function saveConfigObj(partial) {
-  const next = { ...getConfig(), ...partial };
+function saveConfigObj(next) {
   localStorage.setItem(STORAGE_CFG, JSON.stringify(next));
 }
 
-function getAllChats() {
-  try {
-    const arr = JSON.parse(localStorage.getItem(STORAGE_CHATS) || '[]');
-    return arr.sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
-  } catch {
-    return [];
-  }
-}
+function populateTopModelSelect(providerId) {
+  const cfg = getConfig();
+  const meta = PROVIDERS[providerId] || PROVIDERS.gemini;
+  const profile = cfg.profiles[providerId] || meta;
+  const select = document.getElementById('model-select');
+  select.innerHTML = '';
 
-function saveAllChats(chats) {
-  localStorage.setItem(STORAGE_CHATS, JSON.stringify(chats));
+  meta.models.forEach(m => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.name;
+    select.appendChild(opt);
+  });
+
+  if (profile.custom_model) {
+    const customOpt = document.createElement('option');
+    customOpt.value = profile.custom_model;
+    customOpt.textContent = `★ ${profile.custom_model}`;
+    select.appendChild(customOpt);
+    select.value = profile.custom_model;
+  } else if (profile.model && meta.models.some(m => m.id === profile.model)) {
+    select.value = profile.model;
+  } else {
+    select.value = meta.defaultModel;
+  }
 }
 
 function toggleSidebar(forceState) {
@@ -78,7 +181,22 @@ function updateEconomyButton() {
 function toggleEconomy() {
   economyMode = !economyMode;
   updateEconomyButton();
-  saveConfigObj({ economy_mode: economyMode });
+  const cfg = getConfig();
+  cfg.economy_mode = economyMode;
+  saveConfigObj(cfg);
+}
+
+function getAllChats() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(STORAGE_CHATS) || '[]');
+    return arr.sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+  } catch {
+    return [];
+  }
+}
+
+function saveAllChats(chats) {
+  localStorage.setItem(STORAGE_CHATS, JSON.stringify(chats));
 }
 
 function initApp() {
@@ -98,6 +216,7 @@ function createChatObj() {
     id: Math.random().toString(36).substring(2, 10),
     title: 'Nueva historia',
     updated: new Date().toISOString(),
+    vault: [],
     messages: []
   };
 }
@@ -108,7 +227,8 @@ function renderSidebar(chats) {
   chats.forEach(c => {
     const div = document.createElement('div');
     div.className = 'chat-item' + (c.id === currentChatId ? ' active' : '');
-    div.innerHTML = `<span class="chat-title" onclick="openChat('${c.id}')">${escapeHtml(c.title)}</span>
+    const vaultTag = (c.vault && c.vault.length > 0) ? '📚 ' : '';
+    div.innerHTML = `<span class="chat-title" onclick="openChat('${c.id}')">${vaultTag}${escapeHtml(c.title)}</span>
                      <button class="del-btn" onclick="deleteChat('${c.id}')">✕</button>`;
     list.appendChild(div);
   });
@@ -154,7 +274,7 @@ function renderMessages(msgs) {
     box.innerHTML = `
       <div class="empty-hero" id="hero-banner">
         <h1>LOONYX MOBILE</h1>
-        <p>[ ENLACE NEURAL PORTÁTIL ACTIVO ]</p>
+        <p>[ ENLACE NEURAL MULTI-API + DOCUMENT VAULT ACTIVO ]</p>
       </div>`;
     return;
   }
@@ -211,16 +331,23 @@ function compressImage(file, maxSide = 1280, quality = 0.82) {
   });
 }
 
+// Extracción PDF optimizada para +40 páginas sin congelar el navegador móvil
 async function extractPdfText(file) {
   if (!window.pdfjsLib) return '[Librería PDF no cargada. Verifica tu conexión a internet.]';
+  const statusEl = document.getElementById('status');
   const buffer = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+  const totalPages = pdf.numPages;
   const pages = [];
-  for (let i = 1; i <= pdf.numPages; i++) {
+
+  for (let i = 1; i <= totalPages; i++) {
+    if (i % 5 === 0 || i === totalPages) {
+      statusEl.innerText = `PDF ${i}/${totalPages}`;
+      await new Promise(r => setTimeout(r, 0));
+    }
     const page = await pdf.getPage(i);
     const content = await page.getTextContent();
-    const strings = content.items.map(item => item.str);
-    const pageTxt = strings.join(' ').replace(/\s+/g, ' ').trim();
+    const pageTxt = content.items.map(item => item.str).join(' ').replace(/\s+/g, ' ').trim();
     if (pageTxt) pages.push(`[Página ${i}]\n${pageTxt}`);
   }
   return pages.join('\n\n') || '[El PDF no contiene texto seleccionable]';
@@ -298,7 +425,8 @@ function renderPreviewBar() {
     html += `<div class="preview-chip"><img src="${src}"><button class="chip-del" onclick="removePendingImage(${i})">✕</button></div>`;
   });
   pendingTextFiles.forEach((f, i) => {
-    html += `<div class="file-chip"><span>📄 ${escapeHtml(f.name)}</span><button class="chip-del" onclick="removePendingText(${i})">✕</button></div>`;
+    const approxPages = Math.max(1, Math.ceil((f.content || '').length / 2200));
+    html += `<div class="file-chip"><span>📄 ${escapeHtml(f.name)} (~${approxPages}p)</span><button class="chip-del" onclick="removePendingText(${i})">✕</button></div>`;
   });
   bar.innerHTML = html;
 }
@@ -326,10 +454,109 @@ function splitThink(thinking, content) {
   return [thinking, content];
 }
 
+// === DOCUMENT VAULT: INDEXADO Y BÚSQUEDA PARA DOCUMENTOS DE +40 PÁGINAS ===
+function buildDocumentChunks(docName, fullText) {
+  const chunks = [];
+  let start = 0;
+  let index = 1;
+  while (start < fullText.length) {
+    const end = Math.min(start + CHUNK_SIZE, fullText.length);
+    const slice = fullText.slice(start, end).trim();
+    if (slice) {
+      const pageMatches = slice.match(/\[Página \d+\]/g);
+      const pageTag = pageMatches
+        ? `${pageMatches[0]}..${pageMatches[pageMatches.length - 1]}`
+        : `Bloque #${index}`;
+      chunks.push({ id: index, docName, pageTag, text: slice });
+      index++;
+    }
+    if (end >= fullText.length) break;
+    start += (CHUNK_SIZE - CHUNK_OVERLAP);
+  }
+  return chunks;
+}
+
+function retrieveRelevantChunks(vaultDocs, query, topK = 8) {
+  if (!vaultDocs || vaultDocs.length === 0) return [];
+
+  const stopWords = new Set([
+    'para', 'como', 'pero', 'porque', 'donde', 'cuando', 'quien', 'cual',
+    'sobre', 'entre', 'hasta', 'desde', 'todo', 'toda', 'todos', 'esta',
+    'este', 'estos', 'esas', 'hacer', 'tiene', 'dime', 'explica', 'resume'
+  ]);
+
+  const tokens = (query || '')
+    .toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .split(/[^a-z0-9ñ]+/)
+    .filter(w => w.length > 2 && !stopWords.has(w));
+
+  const allChunks = [];
+  vaultDocs.forEach(doc => {
+    (doc.chunks || []).forEach(ch => allChunks.push(ch));
+  });
+  if (allChunks.length === 0) return [];
+
+  const selectedIds = new Set();
+  const result = [];
+
+  // Siempre incluir el inicio de cada documento como ancla de contexto global
+  vaultDocs.forEach(doc => {
+    if (doc.chunks?.length > 0) {
+      const first = doc.chunks[0];
+      selectedIds.add(`${first.docName}_${first.id}`);
+      result.push(first);
+    }
+  });
+
+  const scored = allChunks.map(ch => {
+    const normText = ch.text
+      .toLowerCase()
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    let score = 0;
+    for (const tok of tokens) {
+      const matches = normText.split(tok).length - 1;
+      if (matches > 0) {
+        score += Math.min(matches, 5) * (tok.length >= 5 ? 2.5 : 1.2);
+      }
+    }
+    return { ch, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+
+  for (const item of scored) {
+    if (result.length >= topK) break;
+    const key = `${item.ch.docName}_${item.ch.id}`;
+    if (!selectedIds.has(key) && (item.score > 0 || tokens.length === 0)) {
+      selectedIds.add(key);
+      result.push(item.ch);
+    }
+  }
+
+  // Si la consulta es general ("resume todo el libro"), muestrear bloques repartidos
+  if (result.length < Math.min(topK, allChunks.length)) {
+    const step = Math.max(1, Math.floor(allChunks.length / topK));
+    for (let i = 0; i < allChunks.length && result.length < topK; i += step) {
+      const ch = allChunks[i];
+      const key = `${ch.docName}_${ch.id}`;
+      if (!selectedIds.has(key)) {
+        selectedIds.add(key);
+        result.push(ch);
+      }
+    }
+  }
+
+  return result.sort((a, b) => a.id - b.id);
+}
+
 async function sendMessage() {
   if (isGenerating) return;
   const cfg = getConfig();
-  if (!cfg.api_key) {
+  const providerId = cfg.active_provider || 'gemini';
+  const profile = cfg.profiles[providerId];
+
+  if (!profile.api_key && providerId !== 'custom') {
     openSettings();
     return;
   }
@@ -341,32 +568,56 @@ async function sendMessage() {
   const imgsToSend = [...pendingImages];
   const filesToSend = [...pendingTextFiles];
   const eco = cfg.economy_mode !== false;
-  const maxDocChars = eco ? 14000 : 45000;
 
-  let fullUserText = text;
-  if (filesToSend.length > 0) {
-    const block = filesToSend.map(f => {
-      let body = f.content || '';
-      if (body.length > maxDocChars) {
-        body = body.slice(0, maxDocChars) + `\n\n... [Texto recortado a ${maxDocChars} caracteres por Modo Ahorro]`;
-      }
-      return `--- DOCUMENTO: ${f.name} ---\n${body}\n--- FIN ${f.name} ---`;
-    }).join('\n\n');
-    fullUserText = text ? `${text}\n\n${block}` : block;
+  const chats = getAllChats();
+  const chat = chats.find(c => c.id === currentChatId);
+  if (!chat) return;
+  if (!chat.vault) chat.vault = [];
+
+  let shortDocsBlock = '';
+  const vaultNotices = [];
+
+  for (const f of filesToSend) {
+    const body = f.content || '';
+    const canSendFull =
+      body.length <= DIRECT_SEND_LIMIT ||
+      (!eco && providerId === 'gemini' && body.length <= 350000);
+
+    if (canSendFull) {
+      shortDocsBlock += `\n\n--- DOCUMENTO: ${f.name} ---\n${body}\n--- FIN ${f.name} ---`;
+    } else {
+      const chunks = buildDocumentChunks(f.name, body);
+      chat.vault = chat.vault.filter(d => d.name !== f.name);
+      chat.vault.push({
+        name: f.name,
+        chars: body.length,
+        totalChunks: chunks.length,
+        chunks
+      });
+      const approxPages = Math.max(1, Math.ceil(body.length / 2200));
+      vaultNotices.push(
+        `[📚 "${f.name}" indexado completo en Document Vault (${chunks.length} bloques / ~${approxPages} págs)]`
+      );
+    }
   }
 
-  let displayMsg = text;
+  let fullUserText = text || '';
+  if (shortDocsBlock) fullUserText = `${fullUserText}${shortDocsBlock}`.trim();
+  if (vaultNotices.length > 0) {
+    fullUserText = `${fullUserText}\n${vaultNotices.join('\n')}`.trim();
+  }
+
+  let displayMsg = text || '';
   if (filesToSend.length > 0) {
-    const badges = filesToSend.map(f => `[📄 ${f.name}]`).join(' ');
+    const badges = filesToSend.map(f => {
+      const approxPages = Math.max(1, Math.ceil((f.content || '').length / 2200));
+      return `[📄 ${f.name} (~${approxPages} págs)]`;
+    }).join(' ');
     displayMsg = displayMsg ? `${displayMsg}\n${badges}` : badges;
   }
 
   input.value = '';
   clearAttachments();
-
-  const chats = getAllChats();
-  const chat = chats.find(c => c.id === currentChatId);
-  if (!chat) return;
 
   if (chat.messages.length === 0) {
     const src = text || (filesToSend[0] ? filesToSend[0].name : 'Multimedia');
@@ -384,11 +635,169 @@ async function sendMessage() {
   isGenerating = true;
   document.getElementById('status').innerText = 'ACTIVE';
 
-  const apiMessages = [];
-  if (cfg.system_prompt) apiMessages.push({ role: 'system', content: cfg.system_prompt });
-
   const maxHist = parseInt(cfg.max_history, 10) || 10;
   const slice = eco ? chat.messages.slice(-maxHist) : chat.messages;
+  const activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
+
+  // Inyectar fragmentos relevantes del Document Vault si hay libros/docs largos en este chat
+  const effectiveCfg = { ...cfg };
+  if (chat.vault && chat.vault.length > 0) {
+    const topK = eco ? 6 : 14;
+    const relevant = retrieveRelevantChunks(chat.vault, text, topK);
+    const catalog = chat.vault
+      .map(d => `- ${d.name} (~${Math.ceil(d.chars / 2200)} páginas, ${d.totalChunks} bloques)`)
+      .join('\n');
+    const ragContext = relevant
+      .map(ch => `### [${ch.docName} | ${ch.pageTag}]\n${ch.text}`)
+      .join('\n\n');
+
+    effectiveCfg.system_prompt =
+      `${cfg.system_prompt || ''}\n\n` +
+      `=== BÓVEDA DE DOCUMENTOS LARGOS ACTIVOS ===\n${catalog}\n\n` +
+      `FRAGMENTOS RELEVANTES EXTRAÍDOS PARA ESTA CONSULTA:\n${ragContext}\n` +
+      `=== FIN BÓVEDA ===`;
+  }
+
+  try {
+    let result = { thinking: '', content: '' };
+
+    if (providerId === 'gemini') {
+      result = await streamGeminiNative(effectiveCfg, profile, activeModel, slice, eco);
+    } else {
+      const endpoint = providerId === 'chutes'
+        ? 'https://llm.chutes.ai/v1/chat/completions'
+        : (profile.custom_url || '').trim();
+      if (!endpoint) throw new Error('Configura una URL válida en Neural Config.');
+      result = await streamOpenAICompatible(effectiveCfg, profile, endpoint, activeModel, slice, eco);
+    }
+
+    const updatedChats = getAllChats();
+    const target = updatedChats.find(c => c.id === currentChatId);
+    if (target) {
+      target.messages.push({
+        role: 'assistant',
+        content: result.content.trim(),
+        thinking: result.thinking
+      });
+      target.updated = new Date().toISOString();
+      saveAllChats(updatedChats);
+    }
+    finishStream('READY');
+  } catch (err) {
+    updateStream('', `Error: ${err.message}`);
+    finishStream('ERR');
+  }
+}
+
+async function streamGeminiNative(cfg, profile, model, slice, eco) {
+  const cleanKey = profile.api_key.trim();
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cleanKey)}`;
+
+  const contents = slice.map((m, idx) => {
+    const isLast = idx === slice.length - 1;
+    const imgs = m.images || [];
+    const parts = [];
+
+    if (m.content) {
+      const fb = (imgs.length > 0 && !(isLast || !eco)) ? ` [${imgs.length} imagen(es) adjunta(s) anteriormente]` : '';
+      parts.push({ text: `${m.content}${fb}`.trim() });
+    } else if (imgs.length > 0 && !(isLast || !eco)) {
+      parts.push({ text: `[${imgs.length} imagen(es) adjunta(s) anteriormente]` });
+    }
+
+    if (imgs.length > 0 && (isLast || !eco)) {
+      imgs.forEach(dataUrl => {
+        const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+        if (match) {
+          parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+        }
+      });
+    }
+
+    return {
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: parts.length ? parts : [{ text: ' ' }]
+    };
+  });
+
+  const payload = {
+    contents,
+    generationConfig: {
+      temperature: cfg.temperature ?? 0.7,
+      maxOutputTokens: eco ? 4096 : 8192
+    },
+    safetySettings: [
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
+      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
+      { category: 'HARM_CATEGORY_CIVIC_INTEGRITY', threshold: 'BLOCK_NONE' }
+    ]
+  };
+
+  if (cfg.system_prompt && cfg.system_prompt.trim()) {
+    payload.systemInstruction = { parts: [{ text: cfg.system_prompt.trim() }] };
+  }
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload)
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    if (res.status === 429) {
+      throw new Error('Cuota por minuto del Free Tier alcanzada (429). Espera unos segundos y reintenta.');
+    }
+    throw new Error(errData?.error?.message || `HTTP ${res.status} en Google AI Studio`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  let fullContent = '';
+  let fullThinking = '';
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line.startsWith('data: ')) continue;
+      const dataStr = line.slice(6).trim();
+      if (!dataStr || dataStr === '[DONE]') continue;
+      try {
+        const parsed = JSON.parse(dataStr);
+        const parts = parsed?.candidates?.[0]?.content?.parts || [];
+        for (const p of parts) {
+          if (p.thought) {
+            fullThinking += p.text || '';
+          } else if (p.text) {
+            fullContent += p.text;
+          }
+        }
+        updateStream(fullThinking, fullContent);
+      } catch {}
+    }
+  }
+
+  if (!fullContent.trim()) {
+    throw new Error('Gemini no devolvió texto (revisa el ID del modelo o espera unos segundos).');
+  }
+
+  return { thinking: fullThinking, content: fullContent };
+}
+
+async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco) {
+  const apiMessages = [];
+  if (cfg.system_prompt && cfg.system_prompt.trim()) {
+    apiMessages.push({ role: 'system', content: cfg.system_prompt.trim() });
+  }
 
   slice.forEach((m, idx) => {
     const isLast = idx === slice.length - 1;
@@ -404,73 +813,60 @@ async function sendMessage() {
     }
   });
 
-  const model = cfg.custom_model || cfg.model || 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE';
+  const headers = { 'Content-Type': 'application/json' };
+  if (profile.api_key && profile.api_key.trim()) {
+    headers['Authorization'] = `Bearer ${profile.api_key.trim()}`;
+  }
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model,
+      messages: apiMessages,
+      temperature: cfg.temperature ?? 0.7,
+      max_tokens: eco ? 8192 : 16384,
+      stream: true
+    })
+  });
+
+  if (!res.ok) {
+    const errTxt = await res.text();
+    if (res.status === 401) throw new Error('401 No autorizado: Revisa tu API Key (sin espacios).');
+    if (res.status === 503 || res.status === 502) throw new Error('503 Cold start en Chutes: Reintenta en 10 segundos.');
+    throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
   let fullContent = '';
   let fullThinking = '';
 
-  try {
-    const res = await fetch('https://llm.chutes.ai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${cfg.api_key}`,
-        'Content-Type': 'application/json'
-      },      
-      body: JSON.stringify({
-        model,
-        messages: apiMessages,
-        temperature: cfg.temperature ?? 0.7,
-        max_tokens: eco ? 8192 : 16384,
-        reasoning_effort: 'low',
-        stream: true
-      })
-    });
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() || '';
 
-    if (!res.ok) {
-      const errTxt = await res.text();
-      updateStream('', `Error HTTP ${res.status}: ${errTxt}`);
-      finishStream('ERR');
-      return;
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line.startsWith('data: ')) continue;
+      const dataStr = line.slice(6).trim();
+      if (dataStr === '[DONE]') break;
+      try {
+        const delta = JSON.parse(dataStr)?.choices?.[0]?.delta || {};
+        fullThinking += delta.reasoning_content || '';
+        fullContent += delta.content || '';
+        const [t, c] = splitThink(fullThinking, fullContent);
+        updateStream(t, c);
+      } catch {}
     }
-
-    const reader = res.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    let buffer = '';
-
-    while (true) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const raw of lines) {
-        const line = raw.trim();
-        if (!line.startsWith('data: ')) continue;
-        const dataStr = line.slice(6).trim();
-        if (dataStr === '[DONE]') break;
-        try {
-          const delta = JSON.parse(dataStr).choices[0].delta || {};
-          fullThinking += delta.reasoning_content || '';
-          fullContent += delta.content || '';
-          const [t, c] = splitThink(fullThinking, fullContent);
-          updateStream(t, c);
-        } catch {}
-      }
-    }
-
-    const [finalThink, finalText] = splitThink(fullThinking, fullContent);
-    const updatedChats = getAllChats();
-    const target = updatedChats.find(c => c.id === currentChatId);
-    if (target) {
-      target.messages.push({ role: 'assistant', content: finalText.trim(), thinking: finalThink });
-      target.updated = new Date().toISOString();
-      saveAllChats(updatedChats);
-    }
-    finishStream('READY');
-  } catch (err) {
-    updateStream('', `Error de red: ${err.message}`);
-    finishStream('ERR');
   }
+
+  const [finalThink, finalText] = splitThink(fullThinking, fullContent);
+  return { thinking: finalThink, content: finalText };
 }
 
 function updateStream(thinking, content) {
@@ -488,31 +884,72 @@ function finishStream(st) {
   document.getElementById('status').innerText = st;
 }
 
+function onProviderChange() {
+  const cfg = getConfig();
+  const providerId = document.getElementById('cfg-provider').value;
+  const meta = PROVIDERS[providerId];
+  const profile = cfg.profiles[providerId];
+
+  document.getElementById('cfg-key-label').innerText = meta.label;
+  document.getElementById('cfg-key').placeholder = meta.placeholderKey;
+  document.getElementById('cfg-key').value = profile.api_key || '';
+  document.getElementById('cfg-custom-model').placeholder = meta.placeholderModel;
+  document.getElementById('cfg-custom-model').value = profile.custom_model || '';
+
+  const urlWrap = document.getElementById('cfg-url-wrap');
+  urlWrap.style.display = providerId === 'custom' ? 'block' : 'none';
+  document.getElementById('cfg-custom-url').value = profile.custom_url || '';
+}
+
 function openSettings() {
   const cfg = getConfig();
-  document.getElementById('cfg-key').value = cfg.api_key || '';
-  document.getElementById('cfg-custom-model').value = cfg.custom_model || '';
+  document.getElementById('cfg-provider').value = cfg.active_provider || 'gemini';
   document.getElementById('cfg-temp').value = cfg.temperature ?? 0.7;
   document.getElementById('cfg-max-hist').value = cfg.max_history ?? 10;
   document.getElementById('cfg-sys').value = cfg.system_prompt || '';
+  onProviderChange();
   document.getElementById('modal').style.display = 'flex';
 }
-function closeSettings() { document.getElementById('modal').style.display = 'none'; }
+
+function closeSettings() {
+  document.getElementById('modal').style.display = 'none';
+}
 
 function saveSettings() {
-  saveConfigObj({
+  const cfg = getConfig();
+  const providerId = document.getElementById('cfg-provider').value;
+  const prevProvider = cfg.active_provider;
+
+  cfg.active_provider = providerId;
+  cfg.temperature = parseFloat(document.getElementById('cfg-temp').value) || 0.7;
+  cfg.max_history = parseInt(document.getElementById('cfg-max-hist').value, 10) || 10;
+  cfg.system_prompt = document.getElementById('cfg-sys').value;
+
+  cfg.profiles[providerId] = {
+    ...cfg.profiles[providerId],
     api_key: document.getElementById('cfg-key').value.trim(),
-    model: document.getElementById('model-select').value,
     custom_model: document.getElementById('cfg-custom-model').value.trim(),
-    temperature: parseFloat(document.getElementById('cfg-temp').value) || 0.7,
-    max_history: parseInt(document.getElementById('cfg-max-hist').value, 10) || 10,
-    system_prompt: document.getElementById('cfg-sys').value
-  });
+    custom_url: document.getElementById('cfg-custom-url').value.trim()
+  };
+
+  if (prevProvider === providerId && !cfg.profiles[providerId].custom_model) {
+    cfg.profiles[providerId].model = document.getElementById('model-select').value;
+  }
+
+  saveConfigObj(cfg);
+  populateTopModelSelect(providerId);
   closeSettings();
 }
 
 function saveModel() {
-  saveConfigObj({ model: document.getElementById('model-select').value });
+  const cfg = getConfig();
+  const providerId = cfg.active_provider || 'gemini';
+  const selected = document.getElementById('model-select').value;
+  if (selected !== cfg.profiles[providerId].custom_model) {
+    cfg.profiles[providerId].custom_model = '';
+  }
+  cfg.profiles[providerId].model = selected;
+  saveConfigObj(cfg);
 }
 
 function escapeHtml(str) {
