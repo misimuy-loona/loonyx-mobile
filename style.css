@@ -388,7 +388,7 @@ body {
   letter-spacing: 0.8px;
 }
 
-.modal-card input, .modal-card textarea {
+.modal-card input, .modal-card textarea, .modal-card select {
   width: 100%;
   background: #15192b;
   border: 1px solid #2b3459;
@@ -400,7 +400,7 @@ body {
   outline: none;
 }
 
-.modal-card input:focus, .modal-card textarea:focus {
+.modal-card input:focus, .modal-card textarea:focus, .modal-card select:focus {
   border-color: #00f0ff;
 }
 
