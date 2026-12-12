@@ -14,6 +14,14 @@ const DEFAULT_SYSTEM_PROMPT =
   "Evita traducciones literales del inglés, relleno o tono robótico. " +
   "Mantén coherencia narrativa, profundidad emocional y fidelidad a los personajes.";
 
+const GEMINI_SAFETY_LEVELS = [
+  { threshold: 'OFF', label: 'OFF (Sin filtro)' },
+  { threshold: 'BLOCK_NONE', label: 'BLOCK_NONE' },
+  { threshold: 'BLOCK_ONLY_HIGH', label: 'Bloqueo Alto' },
+  { threshold: 'BLOCK_MEDIUM_AND_ABOVE', label: 'Bloqueo Medio' },
+  { threshold: 'BLOCK_LOW_AND_ABOVE', label: 'Estricto (Bajo+)' }
+];
+
 const LORA_COMPILER_SYSTEM_PROMPT = `Eres un compilador técnico experto en ingeniería de prompts estilo Danbooru para Stable Diffusion XL (Illustrious-XL / WAI-Nsfw-Illustrious-15) y modelos LoRA personalizados. Tu única tarea es traducir la escena del usuario en etiquetas (tags) atómicas en inglés, estructuradas por jerarquía de atención de CLIP.
 
 === REGLAS ESTRICTAS ===
@@ -136,7 +144,14 @@ function getDefaultConfig() {
         api_key: '',
         model: PROVIDERS.gemini.defaultModel,
         custom_model: '',
-        custom_url: ''
+        custom_url: '',
+        safety: {
+          harassment: 0,
+          hate: 0,
+          sexual: 0,
+          dangerous: 0,
+          civic: 0
+        }
       },
       chutes: {
         api_key: '',
@@ -162,7 +177,14 @@ function getConfig() {
       ...base,
       ...saved,
       profiles: {
-        gemini: { ...base.profiles.gemini, ...(saved.profiles?.gemini || {}) },
+        gemini: {
+          ...base.profiles.gemini,
+          ...(saved.profiles?.gemini || {}),
+          safety: {
+            ...base.profiles.gemini.safety,
+            ...(saved.profiles?.gemini?.safety || {})
+          }
+        },
         chutes: { ...base.profiles.chutes, ...(saved.profiles?.chutes || {}) },
         custom: { ...base.profiles.custom, ...(saved.profiles?.custom || {}) }
       }
@@ -781,6 +803,9 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
     };
   });
 
+  const saf = profile.safety || { harassment: 0, hate: 0, sexual: 0, dangerous: 0, civic: 0 };
+  const getThresh = (idx) => (GEMINI_SAFETY_LEVELS[idx] || GEMINI_SAFETY_LEVELS[0]).threshold;
+
   const payload = {
     contents,
     generationConfig: {
@@ -788,11 +813,11 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
       maxOutputTokens: eco ? 4096 : 8192
     },
     safetySettings: [
-      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_NONE' },
-      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_NONE' },
-      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_NONE' },
-      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_NONE' },
-      { category: 'HARM_CATEGORY_CIVIC_INTEGRITY', threshold: 'BLOCK_NONE' }
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: getThresh(saf.harassment) },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: getThresh(saf.hate) },
+      { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: getThresh(saf.sexual) },
+      { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: getThresh(saf.dangerous) },
+      { category: 'HARM_CATEGORY_CIVIC_INTEGRITY', threshold: getThresh(saf.civic) }
     ]
   };
 
@@ -834,7 +859,11 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
       if (!dataStr || dataStr === '[DONE]') continue;
       try {
         const parsed = JSON.parse(dataStr);
-        const parts = parsed?.candidates?.[0]?.content?.parts || [];
+        const candidate = parsed?.candidates?.[0];
+        if (candidate?.finishReason === 'PROHIBITED_CONTENT' || candidate?.finishReason === 'SAFETY') {
+          throw new Error(`Gemini bloqueó la salida (${candidate.finishReason}). Cambia el proveedor arriba a Chutes (DeepSeek V4.1 Uncensored) para escenas sin filtro.`);
+        }
+        const parts = candidate?.content?.parts || [];
         for (const p of parts) {
           if (p.thought) {
             fullThinking += p.text || '';
@@ -843,7 +872,11 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
           }
         }
         if (renderToChat) updateStream(fullThinking, fullContent);
-      } catch {}
+      } catch (innerErr) {
+        if (innerErr.message && innerErr.message.startsWith('Gemini bloqueó')) {
+          throw innerErr;
+        }
+      }
     }
   }
 
@@ -1221,6 +1254,31 @@ function deleteSavedPrompt(id) {
   renderSavedPrompts();
 }
 
+// === SAFETY SLIDERS GEMINI ===
+function updateSafetyLabels() {
+  const map = [
+    ['saf-harassment', 'lbl-saf-harassment'],
+    ['saf-hate', 'lbl-saf-hate'],
+    ['saf-sexual', 'lbl-saf-sexual'],
+    ['saf-dangerous', 'lbl-saf-dangerous'],
+    ['saf-civic', 'lbl-saf-civic']
+  ];
+  map.forEach(([inputId, lblId]) => {
+    const idx = parseInt(document.getElementById(inputId).value, 10) || 0;
+    const meta = GEMINI_SAFETY_LEVELS[idx] || GEMINI_SAFETY_LEVELS[0];
+    const el = document.getElementById(lblId);
+    el.innerText = meta.label;
+    el.style.color = idx <= 1 ? '#ff2a85' : '#00f0ff';
+  });
+}
+
+function unleashGeminiSafety() {
+  ['saf-harassment', 'saf-hate', 'saf-sexual', 'saf-dangerous', 'saf-civic'].forEach(id => {
+    document.getElementById(id).value = 0;
+  });
+  updateSafetyLabels();
+}
+
 function onProviderChange() {
   const cfg = getConfig();
   const providerId = document.getElementById('cfg-provider').value;
@@ -1236,6 +1294,18 @@ function onProviderChange() {
   const urlWrap = document.getElementById('cfg-url-wrap');
   urlWrap.style.display = providerId === 'custom' ? 'block' : 'none';
   document.getElementById('cfg-custom-url').value = profile.custom_url || '';
+
+  const safetyBox = document.getElementById('cfg-gemini-safety');
+  safetyBox.style.display = providerId === 'gemini' ? 'flex' : 'none';
+  if (providerId === 'gemini') {
+    const saf = profile.safety || { harassment: 0, hate: 0, sexual: 0, dangerous: 0, civic: 0 };
+    document.getElementById('saf-harassment').value = saf.harassment ?? 0;
+    document.getElementById('saf-hate').value = saf.hate ?? 0;
+    document.getElementById('saf-sexual').value = saf.sexual ?? 0;
+    document.getElementById('saf-dangerous').value = saf.dangerous ?? 0;
+    document.getElementById('saf-civic').value = saf.civic ?? 0;
+    updateSafetyLabels();
+  }
 }
 
 function openSettings() {
@@ -1268,6 +1338,16 @@ function saveSettings() {
     custom_model: document.getElementById('cfg-custom-model').value.trim(),
     custom_url: document.getElementById('cfg-custom-url').value.trim()
   };
+
+  if (providerId === 'gemini') {
+    cfg.profiles.gemini.safety = {
+      harassment: parseInt(document.getElementById('saf-harassment').value, 10) || 0,
+      hate: parseInt(document.getElementById('saf-hate').value, 10) || 0,
+      sexual: parseInt(document.getElementById('saf-sexual').value, 10) || 0,
+      dangerous: parseInt(document.getElementById('saf-dangerous').value, 10) || 0,
+      civic: parseInt(document.getElementById('saf-civic').value, 10) || 0
+    };
+  }
 
   if (prevProvider === providerId && !cfg.profiles[providerId].custom_model) {
     cfg.profiles[providerId].model = document.getElementById('model-select').value;
