@@ -567,6 +567,65 @@ body {
   text-overflow: ellipsis;
 }
 
+/* Gemini Safety Sliders */
+.safety-box {
+  background: #0a0c14;
+  border: 1px solid #262f52;
+  border-radius: 9px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.safety-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.slider-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #b8c2e6;
+}
+
+.saf-val {
+  font-family: Consolas, monospace;
+  font-weight: 700;
+  color: #ff2a85;
+}
+
+.safety-box input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  background: #1b223b;
+  border-radius: 4px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+}
+
+.safety-box input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #00f0ff;
+  box-shadow: 0 0 8px rgba(0, 240, 255, 0.7);
+  cursor: pointer;
+}
+
 /* Modals */
 #modal, #lora-modal {
   display: none;
