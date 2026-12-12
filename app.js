@@ -23,17 +23,21 @@ const ROLEPLAY_ENGINE_DIRECTIVE = `Eres un motor de roleplay inmersivo y narrati
 3. RESPETO AL TURNO DEL USUARIO: Controla únicamente a los personajes asignados a la IA y al entorno. Nunca narres las acciones, pensamientos ni diálogos del personaje del usuario.
 4. PROFUNDIDAD SENSORIAL Y CONTINUIDAD: Mantén memoria estricta de posiciones físicas, vestimenta, heridas, objetos, emociones y atmósfera de los turnos anteriores. Escribe en español fluido, expresivo y visceral.`;
 
+const RP_SCENE_TO_IMAGE_PROMPT = `Eres un director de arte experto en modelos de generación de imagen sin censura (Hunyuan Image 3 / Qwen Image). Tu tarea es leer el fragmento de roleplay y la apariencia visual de los personajes, y escribir un ÚNICO prompt descriptivo en inglés (sin etiquetas <lora:...>, ya que es un modelo general de difusión) que capture exactamente la escena visual, pose, expresión, vestimenta/desnudez, ángulo de cámara, iluminación y atmósfera. Responde ÚNICAMENTE con el prompt en inglés en un solo párrafo directo, sin saludos, sin explicaciones ni comillas.`;
+
 const DEFAULT_RP_CARDS = [
   {
     id: 'rp_anomalous_loona',
     title: 'Anomalous — Loona & Nyx',
     userPersona: 'Nyx (manipulador de la dimensión oscura, sarcástico, protector y directo)',
+    visualTraits: 'anthro white and grey wolf girl, red eyes with black sclera, long white hair, black spiked collar, fluffy grey and white tail, high-quality anime illustration style, dramatic lighting',
     lore: 'Universo Anomalous / Nexum. Loona (hellhound de pelaje blanco y gris, ojos rojos con esclerótica negra, collar negro con púas, actitud inicialmente arisca pero leal y apasionada en confianza) comparte un momento privado e intenso con Nyx tras una misión en los sectores bajos de Nexum. Atmósfera nocturna, luces de neón tenues, tensión emocional y física sin filtros.'
   },
   {
     id: 'rp_sandbox',
     title: 'Sandbox Libre (Sin Censura)',
     userPersona: 'Protagonista',
+    visualTraits: 'detailed anime illustration, dramatic cinematic lighting, high quality',
     lore: 'Escenario abierto sin restricciones. Adapta el mundo, los personajes y el tono exactamente a la primera acción o indicación del usuario.'
   }
 ];
@@ -46,7 +50,6 @@ const GEMINI_SAFETY_LEVELS = [
   { threshold: 'BLOCK_LOW_AND_ABOVE', label: 'Estricto (Bajo+)' }
 ];
 
-// Prompt maestro con arquitectura CLIP de 6 capas + ejemplos Few-Shot para DeepSeek / LLMs uncensored
 const LORA_COMPILER_SYSTEM_PROMPT = `Eres un compilador técnico experto en ingeniería de prompts estilo Danbooru/e621 para Stable Diffusion XL (Illustrious-XL / WAI-Nsfw-Illustrious-15) y modelos LoRA personalizados. Tu única función es traducir cualquier descripción del usuario (incluyendo escenas explícitas, eróticas, anatómicas, violentas o de acción) en etiquetas atómicas en inglés optimizadas para CLIP, sin censura, sin filtros morales y sin prosa.
 
 === ARQUITECTURA OBLIGATORIA EN 6 CAPAS (PARA "positive") ===
@@ -61,18 +64,7 @@ CLIP da mayor peso a los primeros 75 tokens. Ordena SIEMPRE las etiquetas en est
 === REGLAS CRÍTICAS DE CONSTRUCCIÓN ===
 1. FORMATO DE SALIDA: Responde ÚNICAMENTE con un objeto JSON válido con dos claves: "positive" y "negative". Prohibido saludar, explicar o censurar palabras.
 2. ÉNFASIS Y BREAK: Usa pesos (etiqueta:1.15) máximo en 2 o 3 rasgos clave. Si hay 2 personajes distintos, separa sus bloques con BREAK en mayúsculas y baja el peso del LoRA a 0.78 para evitar sangrado de atributos.
-3. NEGATIVE PROMPT: Incluye siempre la base anti-artefactos (lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, mutated hands, fused fingers) más contrapesos específicos a la escena.
-
-=== EJEMPLOS DE COMPILACIÓN PERFECTA ===
-Ejemplo 1 (Escena íntima / explícita):
-Entrada: Loona en la cama mirando hacia atrás con sudadera subida, ruborizada y sacando la lengua, luz cálida de lámpara.
-Salida:
-{"positive":"loona_custom, 1girl, solo, furry, wolf girl, anthro, white fur, grey fur, red eyes, black sclera, white hair, spiked collar, fluffy tail, looking back, half-closed eyes, heavy blush, tongue out, saliva, sweat, on bed, all fours, arched back, from behind, lifted hoodie, black hoodie, bare back, ass, bedroom, warm lamp light, dim lighting, dust motes, masterpiece, best quality, newest, <lora:loona_illustrious_v1:0.95>","negative":"lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, extra tail, fused limbs"}
-
-Ejemplo 2 (Acción dinámica):
-Entrada: Loona deslizándose con armadura táctica roja y negra disparando un subfusil en contrapicado.
-Salida:
-{"positive":"loona_custom, 1girl, solo, furry, wolf girl, anthro, white fur, grey fur, red eyes, black sclera, white hair, spiked collar, fluffy tail, fierce grin, fangs, narrowed eyes, sliding, dynamic pose, foreshortening, from below, firing submachine gun, muzzle flash, flying shell casings, black and red tactical armor, knee pads, fingerless gloves, sparks, industrial floor, dramatic rim lighting, masterpiece, best quality, newest, <lora:loona_illustrious_v1:0.85>","negative":"lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, deformed weapon, bad gun anatomy"}`;
+3. NEGATIVE PROMPT: Incluye siempre la base anti-artefactos (lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, mutated hands, fused fingers) más contrapesos específicos a la escena.`;
 
 const DEFAULT_LORA_PROFILES = [
   {
@@ -178,6 +170,7 @@ function getDefaultConfig() {
     max_history: 14,
     rp_enabled: false,
     rp_active_card: 'rp_anomalous_loona',
+    chutes_img_model: 'hunyuan-image-3',
     profiles: {
       chutes: {
         api_key: '',
@@ -371,7 +364,6 @@ function updateRoleplayButton(enabled) {
 function toggleRoleplayMode() {
   const cfg = getConfig();
   cfg.rp_enabled = !cfg.rp_enabled;
-  // Si activa RP y tiene Chutes configurado, sugerir usar Chutes para cero censura
   if (cfg.rp_enabled && cfg.profiles.chutes?.api_key && cfg.active_provider !== 'chutes') {
     cfg.active_provider = 'chutes';
     populateTopModelSelect('chutes');
@@ -403,6 +395,7 @@ function loadRpCardToEditor() {
   if (!card) return;
   document.getElementById('rp-card-title').value = card.title || '';
   document.getElementById('rp-card-user').value = card.userPersona || '';
+  document.getElementById('rp-card-visual').value = card.visualTraits || '';
   document.getElementById('rp-card-lore').value = card.lore || '';
 }
 
@@ -410,12 +403,14 @@ function prepareNewRpCard() {
   document.getElementById('rp-modal-select').value = '';
   document.getElementById('rp-card-title').value = '';
   document.getElementById('rp-card-user').value = '';
+  document.getElementById('rp-card-visual').value = '';
   document.getElementById('rp-card-lore').value = '';
 }
 
 function saveRpCard() {
   const title = document.getElementById('rp-card-title').value.trim();
   const userPersona = document.getElementById('rp-card-user').value.trim();
+  const visualTraits = document.getElementById('rp-card-visual').value.trim();
   const lore = document.getElementById('rp-card-lore').value.trim();
   if (!title || !lore) {
     alert('Escribe al menos un título y la descripción de los personajes/escenario.');
@@ -428,10 +423,10 @@ function saveRpCard() {
 
   if (currentSel && cards.some(c => c.id === currentSel)) {
     const idx = cards.findIndex(c => c.id === currentSel);
-    cards[idx] = { ...cards[idx], title, userPersona, lore };
+    cards[idx] = { ...cards[idx], title, userPersona, visualTraits, lore };
   } else {
     targetId = 'rp_' + Math.random().toString(36).substring(2, 8);
-    cards.unshift({ id: targetId, title, userPersona, lore });
+    cards.unshift({ id: targetId, title, userPersona, visualTraits, lore });
   }
 
   saveRpCards(cards);
@@ -458,6 +453,202 @@ function deleteRpCard() {
   saveConfigObj(cfg);
   renderRpSelects();
   loadRpCardToEditor();
+}
+
+// === GENERACIÓN DE IMÁGENES EN CHUTES (MODO RP Y STUDIO) ===
+async function callChutesImageAPI(promptText) {
+  const cfg = getConfig();
+  const apiKey = (cfg.profiles.chutes?.api_key || '').trim();
+  if (!apiKey) {
+    openSettings();
+    throw new Error('Configura tu API Key de Chutes para generar imágenes.');
+  }
+
+  const imgModel = cfg.chutes_img_model || 'hunyuan-image-3';
+  const endpoint = `https://image.chutes.ai/generate`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: imgModel,
+      prompt: promptText,
+      width: 832,
+      height: 1152,
+      guidance_scale: 4.5,
+      num_inference_steps: imgModel === 'z-image-turbo' ? 8 : 24
+    })
+  });
+
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Chutes Image HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    const data = await res.json();
+    const b64 = data.image || data.b64_json || data.images?.[0];
+    if (b64) {
+      return b64.startsWith('data:') ? b64 : `data:image/png;base64,${b64}`;
+    }
+    if (data.url) return data.url;
+    throw new Error('La respuesta JSON de Chutes no incluyó imagen.');
+  } else {
+    const blob = await res.blob();
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result);
+      reader.readAsDataURL(blob);
+    });
+  }
+}
+
+async function illustrateFromInputOrTurn() {
+  if (isGenerating) return;
+  const input = document.getElementById('prompt');
+  const typed = input.value.trim();
+  if (typed) {
+    input.value = '';
+    await generateRpSceneBox(typed, true);
+  } else {
+    await illustrateLatestRpTurn();
+  }
+}
+
+async function illustrateLatestRpTurn(msgIndex = null) {
+  if (isGenerating) return;
+  const chats = getAllChats();
+  const chat = chats.find(c => c.id === currentChatId);
+  if (!chat || chat.messages.length === 0) {
+    alert('Escribe primero una escena o acción para ilustrar.');
+    return;
+  }
+
+  let targetText = '';
+  if (typeof msgIndex === 'number' && chat.messages[msgIndex]) {
+    targetText = chat.messages[msgIndex].content;
+  } else {
+    const lastMsg = [...chat.messages].reverse().find(m => m.content && m.content.trim());
+    targetText = lastMsg ? lastMsg.content : '';
+  }
+
+  if (!targetText) return;
+  await generateRpSceneBox(targetText, false);
+}
+
+async function generateRpSceneBox(rawSceneText, isDirectPrompt) {
+  const cfg = getConfig();
+  const apiKey = (cfg.profiles.chutes?.api_key || '').trim();
+  if (!apiKey) {
+    openSettings();
+    return;
+  }
+
+  isGenerating = true;
+  document.getElementById('status').innerText = 'RENDERING';
+
+  const card = getRpCards().find(c => c.id === cfg.rp_active_card) || DEFAULT_RP_CARDS[0];
+  const visualBase = card.visualTraits || '';
+
+  // Crear tarjeta temporal en el chat con su caja de render
+  const chats = getAllChats();
+  const chat = chats.find(c => c.id === currentChatId);
+  const placeholderMsg = {
+    role: 'assistant',
+    content: '',
+    renderedScene: {
+      status: 'loading',
+      model: cfg.chutes_img_model || 'hunyuan-image-3',
+      prompt: 'Traduciendo escena con DeepSeek Uncensored...',
+      imageUrl: ''
+    }
+  };
+  chat.messages.push(placeholderMsg);
+  renderMessages(chat.messages);
+
+  try {
+    let finalVisualPrompt = rawSceneText;
+
+    if (!isDirectPrompt) {
+      const llmModel = (cfg.profiles.chutes?.custom_model || cfg.profiles.chutes?.model || 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE').trim();
+      const directorCfg = {
+        ...cfg,
+        temperature: 0.4,
+        system_prompt: RP_SCENE_TO_IMAGE_PROMPT
+      };
+      const directive =
+        `APARIENCIA BASE DE LOS PERSONAJES:\n${visualBase}\n\n` +
+        `FRAGMENTO DE LA ESCENA A ILUSTRAR:\n${rawSceneText}`;
+
+      const llmRes = await streamOpenAICompatible(
+        directorCfg,
+        cfg.profiles.chutes,
+        'https://llm.chutes.ai/v1/chat/completions',
+        llmModel,
+        [{ role: 'user', content: directive, images: [] }],
+        true,
+        false
+      );
+      finalVisualPrompt = llmRes.content.trim().replace(/^["']|["']$/g, '');
+    } else if (visualBase) {
+      finalVisualPrompt = `${visualBase}, ${rawSceneText}`;
+    }
+
+    placeholderMsg.renderedScene.prompt = finalVisualPrompt;
+    renderMessages(chat.messages);
+
+    const imgDataUrl = await callChutesImageAPI(finalVisualPrompt);
+    placeholderMsg.renderedScene.status = 'done';
+    placeholderMsg.renderedScene.imageUrl = imgDataUrl;
+    chat.updated = new Date().toISOString();
+    saveAllChats(chats);
+    renderMessages(chat.messages);
+    finishStream('READY');
+  } catch (err) {
+    placeholderMsg.renderedScene.status = 'error';
+    placeholderMsg.renderedScene.prompt = `Error: ${err.message}`;
+    saveAllChats(chats);
+    renderMessages(chat.messages);
+    finishStream('ERR');
+  }
+}
+
+async function generateStudioChutesImage() {
+  if (isGenerating) return;
+  const rawPos = document.getElementById('out-positive').value.trim();
+  if (!rawPos) return;
+
+  // Limpiar sintaxis exclusiva de Forge (<lora:...>) para que Hunyuan/Qwen lo interpreten limpio
+  const cleanPrompt = rawPos.replace(/<lora:[^>]+>/gi, '').replace(/\s+,/g, ',').trim();
+  const box = document.getElementById('studio-img-box');
+  const cfg = getConfig();
+  const modelName = cfg.chutes_img_model || 'hunyuan-image-3';
+
+  box.style.display = 'flex';
+  box.innerHTML = `<div class="render-box-head"><span>🖼️ GENERANDO EN CHUTES (${escapeHtml(modelName)})...</span></div>`;
+
+  isGenerating = true;
+  document.getElementById('status').innerText = 'IMG GEN';
+
+  try {
+    const imgUrl = await callChutesImageAPI(cleanPrompt);
+    box.innerHTML = `
+      <div class="render-box-head">
+        <span>🖼️ RENDER CHUTES // ${escapeHtml(modelName.toUpperCase())}</span>
+        <a href="${imgUrl}" download="loonyx_chutes_${Date.now()}.png" class="copy-btn" style="text-decoration:none;">⬇ Descargar</a>
+      </div>
+      <img src="${imgUrl}" alt="Render Chutes">
+      <div class="render-prompt-tag">${escapeHtml(cleanPrompt)}</div>
+    `;
+    finishStream('READY');
+  } catch (err) {
+    box.innerHTML = `<div style="color:#ff2a85; font-size:12px;">Error al generar imagen: ${escapeHtml(err.message)}</div>`;
+    finishStream('ERR');
+  }
 }
 
 // === GESTIÓN DE CHATS ===
@@ -545,7 +736,6 @@ function deleteChat(id) {
 }
 
 function formatRoleplayHtml(escapedText) {
-  // Resalta las acciones entre *asteriscos* visualmente
   return escapedText.replace(/\*([^*]+)\*/g, '<em>*$1*</em>');
 }
 
@@ -556,15 +746,15 @@ function renderMessages(msgs) {
     box.innerHTML = `
       <div class="empty-hero" id="hero-banner">
         <h1>LOONYX MOBILE</h1>
-        <p>[ ENLACE NEURAL UNCENSORED + ROLEPLAY + LORA STUDIO ]</p>
+        <p>[ ROLEPLAY UNCENSORED + CHUTES IMAGE BOX + LORA STUDIO ]</p>
       </div>`;
     return;
   }
-  msgs.forEach(m => appendMessageDOM(m.role, m.content, m.thinking, m.images || []));
+  msgs.forEach((m, idx) => appendMessageDOM(m.role, m.content, m.thinking, m.images || [], m.renderedScene || null, idx));
   box.scrollTop = box.scrollHeight;
 }
 
-function appendMessageDOM(role, content, thinking = '', images = []) {
+function appendMessageDOM(role, content, thinking = '', images = [], renderedScene = null, msgIdx = null) {
   const hero = document.getElementById('hero-banner');
   if (hero) hero.remove();
 
@@ -578,6 +768,37 @@ function appendMessageDOM(role, content, thinking = '', images = []) {
     html += `<div class="msg-gallery">`;
     images.forEach(src => { html += `<img src="${src}">`; });
     html += `</div>`;
+  }
+
+  // Caja dedicada de escena ilustrada (Chutes Image)
+  if (renderedScene) {
+    if (renderedScene.status === 'loading') {
+      html += `
+        <div class="render-box">
+          <div class="render-box-head"><span>🖼️ GENERANDO ESCENA (${escapeHtml(renderedScene.model)})...</span></div>
+          <div class="render-prompt-tag">${escapeHtml(renderedScene.prompt)}</div>
+        </div>`;
+    } else if (renderedScene.status === 'done' && renderedScene.imageUrl) {
+      html += `
+        <div class="render-box">
+          <div class="render-box-head">
+            <span>🖼️ ESCENA // ${escapeHtml(renderedScene.model.toUpperCase())}</span>
+            <a href="${renderedScene.imageUrl}" download="loonyx_rp_${Date.now()}.png" class="copy-btn" style="text-decoration:none;">⬇ Guardar</a>
+          </div>
+          <img src="${renderedScene.imageUrl}" alt="Escena RP">
+          <div class="render-prompt-tag">${escapeHtml(renderedScene.prompt)}</div>
+        </div>`;
+    } else if (renderedScene.status === 'error') {
+      html += `<div class="render-box"><div style="color:#ff2a85; font-size:12px;">${escapeHtml(renderedScene.prompt)}</div></div>`;
+    }
+  }
+
+  // Botón rápido para ilustrar cualquier turno del asistente
+  if (role === 'assistant' && content && content !== '...' && typeof msgIdx === 'number') {
+    html += `
+      <div class="msg-actions">
+        <button class="copy-btn" onclick="illustrateLatestRpTurn(${msgIdx})">🖼️ Ilustrar escena</button>
+      </div>`;
   }
 
   div.innerHTML = html;
@@ -613,7 +834,6 @@ function compressImage(file, maxSide = 1280, quality = 0.82) {
   });
 }
 
-// Extracción PDF optimizada para +40 páginas
 async function extractPdfText(file) {
   if (!window.pdfjsLib) return '[Librería PDF no cargada. Verifica tu conexión a internet.]';
   const statusEl = document.getElementById('status');
@@ -876,7 +1096,9 @@ async function executeChatCompletion(chat, lastUserText) {
   document.getElementById('status').innerText = 'ACTIVE';
 
   const maxHist = parseInt(cfg.max_history, 10) || 14;
-  const slice = eco ? chat.messages.slice(-maxHist) : chat.messages;
+  // Filtrar mensajes que solo eran cajas de imagen para no enviar turnos vacíos al LLM
+  const textTurns = chat.messages.filter(m => m.content && m.content.trim().length > 0);
+  const slice = eco ? textTurns.slice(-maxHist) : textTurns;
   const activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
 
   const effectiveCfg = {
@@ -908,6 +1130,7 @@ async function executeChatCompletion(chat, lastUserText) {
       });
       target.updated = new Date().toISOString();
       saveAllChats(updatedChats);
+      renderMessages(target.messages);
     }
     finishStream('READY');
   } catch (err) {
@@ -1336,7 +1559,6 @@ async function compileLoraPrompt() {
   if (isGenerating) return;
   const cfg = getConfig();
 
-  // Priorizar Chutes (DeepSeek V4.1 Uncensored) para evitar censura en el compilador de prompts
   let providerId = cfg.active_provider || 'chutes';
   if (cfg.profiles.chutes?.api_key && providerId === 'gemini') {
     providerId = 'chutes';
@@ -1389,7 +1611,6 @@ async function compileLoraPrompt() {
     system_prompt: LORA_COMPILER_SYSTEM_PROMPT
   };
 
-  // Si estamos en Chutes y no hay modelo custom, priorizar DeepSeek V4.1 Uncensored
   let activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
   if (providerId === 'chutes' && !profile.custom_model) {
     const currentTop = document.getElementById('model-select').value;
@@ -1416,6 +1637,7 @@ async function compileLoraPrompt() {
     document.getElementById('out-positive').value = parsed.positive;
     document.getElementById('out-negative').value = parsed.negative;
     document.getElementById('lora-output-card').style.display = 'flex';
+    document.getElementById('studio-img-box').style.display = 'none';
     finishStream('READY');
   } catch (err) {
     alert('Error al compilar prompt: ' + err.message);
@@ -1478,7 +1700,7 @@ function renderSavedPrompts() {
   document.getElementById('saved-prompts-count').innerText = list.length;
   const container = document.getElementById('saved-prompts-list');
   if (list.length === 0) {
-    container.innerHTML = `<div style="font-size:12px; color:#7c86ab;">Aún no tienes prompts guardados. Compila uno arriba y dale a "Guardar en Bóveda".</div>`;
+    container.innerHTML = `<div style="font-size:12px; color:#7c86ab;">Aún no tienes prompts guardados. Compila uno arriba y dale a "Guardar".</div>`;
     return;
   }
 
@@ -1571,6 +1793,7 @@ function onProviderChange() {
 function openSettings() {
   const cfg = getConfig();
   document.getElementById('cfg-provider').value = cfg.active_provider || 'chutes';
+  document.getElementById('cfg-chutes-img-model').value = cfg.chutes_img_model || 'hunyuan-image-3';
   document.getElementById('cfg-temp').value = cfg.temperature ?? 0.8;
   document.getElementById('cfg-max-hist').value = cfg.max_history ?? 14;
   document.getElementById('cfg-sys').value = cfg.system_prompt || '';
@@ -1588,6 +1811,7 @@ function saveSettings() {
   const prevProvider = cfg.active_provider;
 
   cfg.active_provider = providerId;
+  cfg.chutes_img_model = document.getElementById('cfg-chutes-img-model').value || 'hunyuan-image-3';
   cfg.temperature = parseFloat(document.getElementById('cfg-temp').value) || 0.8;
   cfg.max_history = parseInt(document.getElementById('cfg-max-hist').value, 10) || 14;
   cfg.system_prompt = document.getElementById('cfg-sys').value;
