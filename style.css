@@ -232,7 +232,7 @@ body {
   padding: 4px 8px;
   border-radius: 6px;
   font-size: 12px;
-  max-width: 240px;
+  max-width: 195px;
   outline: none;
 }
 
@@ -278,7 +278,7 @@ body {
 }
 
 .msg {
-  max-width: 82%;
+  max-width: 84%;
   padding: 12px 16px;
   border-radius: 12px;
   line-height: 1.55;
@@ -302,6 +302,56 @@ body {
 .msg .content em {
   color: #b794f6;
   font-style: italic;
+}
+
+/* Caja de imagen generada dentro de mensaje o Studio */
+.render-box {
+  margin-top: 10px;
+  background: #080a12;
+  border: 1px solid #2d3863;
+  border-radius: 10px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  white-space: normal;
+}
+
+.render-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #00f0ff;
+}
+
+.render-box img {
+  width: 100%;
+  max-width: 420px;
+  border-radius: 8px;
+  border: 1px solid #273054;
+  display: block;
+  margin: 0 auto;
+}
+
+.render-prompt-tag {
+  font-family: Consolas, monospace;
+  font-size: 11px;
+  color: #8c96bd;
+  background: #0e1220;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+
+.msg-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  white-space: normal;
 }
 
 .thinking {
@@ -328,8 +378,8 @@ body {
 }
 
 .msg-gallery img {
-  max-width: 180px;
-  max-height: 180px;
+  max-width: 240px;
+  max-height: 260px;
   border-radius: 8px;
   border: 1px solid #2f3963;
 }
@@ -381,7 +431,7 @@ body {
 .input-box {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
   background: #121626;
   border: 1px solid #293257;
   border-radius: 12px;
@@ -407,10 +457,10 @@ body {
   background: #1b2138;
   color: #00f0ff;
   border: 1px solid #2c365c;
-  width: 34px;
-  height: 34px;
+  width: 33px;
+  height: 33px;
   border-radius: 8px;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
@@ -453,6 +503,7 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .studio-head h3 {
@@ -742,10 +793,10 @@ body {
   }
   #sidebar.open { left: 0; }
   #topbar { padding: 9px 10px; gap: 5px; }
-  #model-select { max-width: 120px; padding: 6px 6px; font-size: 11px; }
+  #model-select { max-width: 115px; padding: 6px 6px; font-size: 11px; }
   .eco-btn { padding: 5px 6px; font-size: 10px; }
   #messages { padding: 16px 12px; gap: 14px; }
-  .msg { max-width: 92%; font-size: 14px; }
+  .msg { max-width: 94%; font-size: 14px; }
   #input-wrap { padding: 8px 10px 14px; }
   .studio-scroll { padding: 12px; }
   .modal-card { width: 92%; padding: 18px; }
