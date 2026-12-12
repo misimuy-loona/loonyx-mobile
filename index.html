@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -20,29 +20,43 @@
     </div>
 
     <div class="nav-tabs">
-      <button id="nav-chat" class="nav-tab active" onclick="switchView('chat')">💬 Chat & Lore</button>
+      <button id="nav-chat" class="nav-tab active" onclick="switchView('chat')">💬 Chat & RP</button>
       <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Studio</button>
     </div>
 
-    <button class="btn-new" onclick="newChat()">+ Nueva sesión</button>
+    <div style="display:flex; gap:6px;">
+      <button class="btn-new" style="flex:1;" onclick="newChat()">+ Nueva sesión</button>
+      <button class="btn-settings" style="padding:10px 11px;" onclick="openRpModal()" title="Fichas de Roleplay">🎭</button>
+    </div>
+
     <div id="chat-list"></div>
     <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & API</button>
   </div>
 
   <div id="main">
     <div id="topbar">
-      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+      <div style="display:flex; align-items:center; gap:6px; min-width:0;">
         <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()">☰</button>
         <select id="model-select" onchange="saveModel()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+      <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+        <button id="rp-toggle-btn" class="eco-btn off" onclick="toggleRoleplayMode()" title="Activar/Desactivar Modo Roleplay">🎭 RP: OFF</button>
         <button id="quick-view-btn" class="eco-btn off" onclick="toggleViewQuick()">🎨 LORA</button>
         <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
         <span id="status">READY</span>
       </div>
     </div>
 
-    <!-- VISTA 1: CHAT NARRATIVO / LORE -->
+    <!-- BARRA ACTIVA DE ROLEPLAY (SOLO VISIBLE SI RP ESTÁ ON) -->
+    <div id="rp-banner" style="display:none;">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
+        <span class="rp-badge">🎭 ROLEPLAY</span>
+        <select id="rp-active-select" onchange="onSelectRpCard()"></select>
+      </div>
+      <button class="btn-mini accent" onclick="openRpModal()">Editar Ficha</button>
+    </div>
+
+    <!-- VISTA 1: CHAT NARRATIVO / ROLEPLAY -->
     <div id="view-chat" class="view-panel active">
       <div id="messages"></div>
 
@@ -52,6 +66,7 @@
           <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
           <button class="icon-btn" title="Adjuntar fotos, PDF (+40 págs), Word o texto" onclick="document.getElementById('file-input').click()">+</button>
           <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
+          <button class="icon-btn" title="Regenerar última respuesta" onclick="regenerateLast()">↻</button>
           <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
         </div>
       </div>
@@ -62,8 +77,8 @@
       <div class="studio-scroll">
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// COMPILADOR DANBOORU (ILLUSTRIOUS / SDXL)</h3>
-            <span class="badge-clip">6-LAYER CLIP</span>
+            <h3>// COMPILADOR DANBOORU SIN FILTRO (DEEPSEEK / CHUTES)</h3>
+            <span class="badge-clip">UNCENSORED CLIP</span>
           </div>
 
           <label>SELECCIONAR PERFIL DE LORA</label>
@@ -75,18 +90,19 @@
 
           <div id="lora-active-meta" class="meta-box"></div>
 
-          <label>DESCRIPCIÓN DE LA ESCENA, POSE, ROPA E ILUMINACIÓN</label>
-          <textarea id="lora-scene-input" rows="3" placeholder="Ej: Loona con armadura táctica negra y roja deslizándose en contrapicado bajo lluvia de neón..."></textarea>
+          <label>DESCRIPCIÓN DE LA ESCENA (SIN RESTRICCIONES — DEEPSEEK TRADUCE A TAGS)</label>
+          <textarea id="lora-scene-input" rows="3" placeholder="Describe exactamente la pose, expresión, ropa o desnudez, iluminación y entorno..."></textarea>
 
           <div style="display:flex; gap:8px; align-items:center;">
             <select id="lora-style-bias" style="flex:1;">
-              <option value="balanced">Balanceado (Peso estándar del LoRA)</option>
-              <option value="sfw_strict">Anti-NSFW / Armadura cerrada (Frena sesgo WAI)</option>
+              <option value="uncensored_full">Sin filtro / Fidelidad máxima (Peso 0.90 - 0.95)</option>
               <option value="dynamic_action">Acción dinámica / Perspectiva extrema (Peso 0.85)</option>
-              <option value="portrait_high">Retrato / Máxima fidelidad (Peso 0.95)</option>
+              <option value="multi_char">Varios personajes / BREAK anti-sangrado (Peso 0.78)</option>
+              <option value="sfw_strict">Armadura / Ropa cerrada (Frena sesgo WAI)</option>
             </select>
             <button class="btn-new" onclick="compileLoraPrompt()">⚡ Compilar</button>
           </div>
+          <div style="font-size:11px; color:#8c96bd;">* Usa automáticamente tu modelo activo de Chutes (DeepSeek V4.1 Uncensored) si tienes API Key configurada.</div>
         </div>
 
         <!-- RESULTADO COMPILADO -->
@@ -101,7 +117,7 @@
               <span>POSITIVE PROMPT</span>
               <button class="copy-btn" onclick="copyField('out-positive', this)">📋 COPIAR</button>
             </div>
-            <textarea id="out-positive" rows="4" readonly></textarea>
+            <textarea id="out-positive" rows="5" readonly></textarea>
           </div>
 
           <div class="code-block-wrap">
@@ -132,8 +148,8 @@
 
       <label>PROVEEDOR DE IA ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
+        <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma / GLM)</option>
         <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
-        <option value="chutes">Chutes AI (Uncensored Open Models)</option>
         <option value="custom">Custom Endpoint (OpenAI Compatible)</option>
       </select>
 
@@ -143,19 +159,24 @@
       </div>
 
       <label id="cfg-key-label">API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
-      <input type="password" id="cfg-key" placeholder="AIzaSy...">
+      <input type="password" id="cfg-key" placeholder="cpk_...">
 
       <label>MODELO PERSONALIZADO (OPCIONAL, SOBRESCRIBE EL SELECTOR)</label>
       <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">
 
-      <label>TEMPERATURE (0.7 - 0.9 RECOMENDADO)</label>
-      <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
+      <div style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label>TEMPERATURE (0.85 RECOMENDADO RP)</label>
+          <input type="number" step="0.05" min="0" max="2" id="cfg-temp" value="0.8">
+        </div>
+        <div style="flex:1;">
+          <label>HISTORIAL AHORRO</label>
+          <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="14">
+        </div>
+      </div>
 
-      <label>MENSAJES EN MODO AHORRO (VENTANA DE MEMORIA)</label>
-      <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
-
-      <label>SYSTEM PROMPT (DIRECTIVA BASE PARA CHAT)</label>
-      <textarea id="cfg-sys" rows="4"></textarea>
+      <label>SYSTEM PROMPT (MODO CHAT NORMAL)</label>
+      <textarea id="cfg-sys" rows="3"></textarea>
 
       <!-- CONTROLES DE SEGURIDAD GEMINI (AI STUDIO) -->
       <div id="cfg-gemini-safety" class="safety-box">
@@ -212,6 +233,34 @@
     </div>
   </div>
 
+  <!-- MODAL GESTOR DE FICHAS ROLEPLAY -->
+  <div id="rp-modal">
+    <div class="modal-card">
+      <h3>// Ficha de Escenario & Personajes (Roleplay)</h3>
+
+      <label>CARGAR O CREAR FICHA</label>
+      <div style="display:flex; gap:8px;">
+        <select id="rp-modal-select" onchange="loadRpCardToEditor()" style="flex:1;"></select>
+        <button class="btn-mini" onclick="prepareNewRpCard()">+ Nueva</button>
+        <button class="btn-mini danger" onclick="deleteRpCard()">✕</button>
+      </div>
+
+      <label>TÍTULO DE LA FICHA / HISTORIA</label>
+      <input type="text" id="rp-card-title" placeholder="ej: Anomalous — Nyx & Loona">
+
+      <label>TU PERSONAJE (USER)</label>
+      <input type="text" id="rp-card-user" placeholder="ej: Nyx (portador de la dimensión oscura, sarcástico y protector)">
+
+      <label>PERSONAJES DE LA IA, PERSONALIDAD, LORE Y ESCENARIO</label>
+      <textarea id="rp-card-lore" rows="6" placeholder="Describe personalidad, relación, tono (intenso, romántico, acción, sin censura) y situación inicial..."></textarea>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
+        <button class="btn-settings" onclick="closeRpModal()">Cerrar</button>
+        <button class="btn-new" onclick="saveRpCard()">Guardar y Activar</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL NUEVO LORA -->
   <div id="lora-modal">
     <div class="modal-card">
@@ -241,6 +290,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>
