@@ -179,9 +179,9 @@ body {
 }
 
 .eco-btn {
-  padding: 5px 10px;
+  padding: 5px 9px;
   border-radius: 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   cursor: pointer;
   border: 1px solid #283052;
@@ -204,6 +204,36 @@ body {
   font-weight: 700;
   color: #00f0ff;
   letter-spacing: 1px;
+}
+
+/* Banner Roleplay */
+#rp-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  background: linear-gradient(90deg, rgba(123, 44, 191, 0.28) 0%, rgba(255, 42, 133, 0.18) 100%);
+  border-bottom: 1px solid rgba(255, 42, 133, 0.4);
+}
+
+.rp-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #ff70b0;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+}
+
+#rp-active-select {
+  background: #121524;
+  color: #fff;
+  border: 1px solid #3c2a5c;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  max-width: 240px;
+  outline: none;
 }
 
 /* Vistas */
@@ -267,6 +297,11 @@ body {
   align-self: flex-start;
   background: #101320;
   border: 1px solid #202742;
+}
+
+.msg .content em {
+  color: #b794f6;
+  font-style: italic;
 }
 
 .thinking {
@@ -346,11 +381,11 @@ body {
 .input-box {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
   background: #121626;
   border: 1px solid #293257;
   border-radius: 12px;
-  padding: 8px 12px;
+  padding: 8px 10px;
 }
 
 .input-box:focus-within { border-color: #00f0ff; }
@@ -375,12 +410,13 @@ body {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .send-btn {
@@ -472,9 +508,9 @@ body {
   background: #171c30;
   color: #cfe0ff;
   border: 1px solid #2d375e;
-  padding: 7px 11px;
+  padding: 6px 10px;
   border-radius: 7px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -627,7 +663,7 @@ body {
 }
 
 /* Modals */
-#modal, #lora-modal {
+#modal, #lora-modal, #rp-modal {
   display: none;
   position: fixed;
   inset: 0;
@@ -705,8 +741,9 @@ body {
     transition: left 0.25s ease;
   }
   #sidebar.open { left: 0; }
-  #topbar { padding: 10px 12px; gap: 6px; }
-  #model-select { max-width: 145px; padding: 6px 8px; font-size: 11.5px; }
+  #topbar { padding: 9px 10px; gap: 5px; }
+  #model-select { max-width: 120px; padding: 6px 6px; font-size: 11px; }
+  .eco-btn { padding: 5px 6px; font-size: 10px; }
   #messages { padding: 16px 12px; gap: 14px; }
   .msg { max-width: 92%; font-size: 14px; }
   #input-wrap { padding: 8px 10px 14px; }
