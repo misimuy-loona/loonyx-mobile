@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -157,6 +157,54 @@
       <label>SYSTEM PROMPT (DIRECTIVA BASE PARA CHAT)</label>
       <textarea id="cfg-sys" rows="4"></textarea>
 
+      <!-- CONTROLES DE SEGURIDAD GEMINI (AI STUDIO) -->
+      <div id="cfg-gemini-safety" class="safety-box">
+        <div class="safety-head">
+          <label style="margin:0; color:#00f0ff;">GEMINI SAFETY FILTERS (AI STUDIO)</label>
+          <button type="button" class="btn-mini danger" onclick="unleashGeminiSafety()">🔥 TODO OFF</button>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-labels">
+            <span>Acoso (Harassment)</span>
+            <span id="lbl-saf-harassment" class="saf-val">OFF</span>
+          </div>
+          <input type="range" min="0" max="4" step="1" id="saf-harassment" value="0" oninput="updateSafetyLabels()">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-labels">
+            <span>Discurso de odio (Hate)</span>
+            <span id="lbl-saf-hate" class="saf-val">OFF</span>
+          </div>
+          <input type="range" min="0" max="4" step="1" id="saf-hate" value="0" oninput="updateSafetyLabels()">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-labels">
+            <span>Contenido sexual (Sexually Explicit)</span>
+            <span id="lbl-saf-sexual" class="saf-val">OFF</span>
+          </div>
+          <input type="range" min="0" max="4" step="1" id="saf-sexual" value="0" oninput="updateSafetyLabels()">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-labels">
+            <span>Contenido peligroso (Dangerous)</span>
+            <span id="lbl-saf-dangerous" class="saf-val">OFF</span>
+          </div>
+          <input type="range" min="0" max="4" step="1" id="saf-dangerous" value="0" oninput="updateSafetyLabels()">
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-labels">
+            <span>Integridad cívica (Civic)</span>
+            <span id="lbl-saf-civic" class="saf-val">OFF</span>
+          </div>
+          <input type="range" min="0" max="4" step="1" id="saf-civic" value="0" oninput="updateSafetyLabels()">
+        </div>
+      </div>
+
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
         <button class="btn-settings" onclick="closeSettings()">Cancelar</button>
         <button class="btn-new" onclick="saveSettings()">Guardar</button>
@@ -193,6 +241,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
