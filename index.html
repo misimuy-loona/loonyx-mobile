@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -20,16 +20,17 @@
     </div>
     <button class="btn-new" onclick="newChat()">+ Nueva sesión</button>
     <div id="chat-list"></div>
-    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & API</button>
+    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & LoRA</button>
   </div>
 
   <div id="main">
     <div id="topbar">
-      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+      <div style="display:flex; align-items:center; gap:6px; min-width:0;">
         <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()">☰</button>
         <select id="model-select" onchange="saveModel()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+      <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
+        <button id="lora-mode-btn" class="mode-btn off" onclick="toggleLoraMode()" title="Alternar Modo Historia / Compilador LoRA">💬 HISTORIA</button>
         <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
         <span id="status">READY</span>
       </div>
@@ -68,15 +69,28 @@
       <input type="password" id="cfg-key" placeholder="AIzaSy...">
 
       <label>MODELO PERSONALIZADO (OPCIONAL, SOBRESCRIBE EL SELECTOR)</label>
-      <input type="text" id="cfg-custom-model" placeholder="ej: gemini-3.8-flash">
+      <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">
 
-      <label>TEMPERATURE (0.7 - 0.9 RECOMENDADO)</label>
-      <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
+      <div style="display:flex; gap:8px;">
+        <div style="flex:1;">
+          <label>TEMPERATURE</label>
+          <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
+        </div>
+        <div style="flex:1;">
+          <label>HISTORIAL AHORRO</label>
+          <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
+        </div>
+      </div>
 
-      <label>MENSAJES EN MODO AHORRO (VENTANA DE MEMORIA)</label>
-      <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
+      <label>PERFIL / LORA ACTIVO (PARA MODO 🎨 LORA)</label>
+      <select id="cfg-lora-preset" onchange="applyLoraPreset()">
+        <option value="universal">Universal (Multi-LoRA / Sin personaje fijo)</option>
+        <option value="loona">loona_illustrious_v1 (Loona Custom 0.90)</option>
+        <option value="custom_char">Personaje Personalizado (Editar abajo)</option>
+      </select>
+      <textarea id="cfg-lora-context" rows="3" placeholder="Ej: LoRA: <lora:mi_lora:0.9>, Trigger: mi_trigger, Rasgos: ..."></textarea>
 
-      <label>SYSTEM PROMPT (DIRECTIVA BASE)</label>
+      <label>SYSTEM PROMPT (MODO HISTORIA / LORE)</label>
       <textarea id="cfg-sys" rows="4"></textarea>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
@@ -88,6 +102,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
