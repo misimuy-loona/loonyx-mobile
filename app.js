@@ -1,6 +1,8 @@
 const STORAGE_CFG = 'loonyx_mobile_cfg_v2';
 const LEGACY_CFG = 'loonyx_mobile_cfg_v1';
 const STORAGE_CHATS = 'loonyx_mobile_chats_v1';
+const STORAGE_LORAS = 'loonyx_mobile_loras_v1';
+const STORAGE_SAVED_PROMPTS = 'loonyx_mobile_prompts_v1';
 
 // === CONFIGURACIÓN DE DOCUMENTOS LARGOS (+40 PÁGINAS) ===
 const CHUNK_SIZE = 2800;         // ~700 tokens por fragmento
@@ -11,6 +13,41 @@ const DEFAULT_SYSTEM_PROMPT =
   "Conversa siempre en español natural, directo y fluido. " +
   "Evita traducciones literales del inglés, relleno o tono robótico. " +
   "Mantén coherencia narrativa, profundidad emocional y fidelidad a los personajes.";
+
+const LORA_COMPILER_SYSTEM_PROMPT = `Eres un compilador técnico experto en ingeniería de prompts estilo Danbooru para Stable Diffusion XL (Illustrious-XL / WAI-Nsfw-Illustrious-15) y modelos LoRA personalizados. Tu única tarea es traducir la escena del usuario en etiquetas (tags) atómicas en inglés, estructuradas por jerarquía de atención de CLIP.
+
+=== REGLAS ESTRICTAS ===
+1. CERO PROSA: No saludes ni expliques nada. Responde ÚNICAMENTE con un JSON válido con exactamente dos claves: "positive" y "negative" (sin bloques markdown alrededor si es posible, o dentro de \`\`\`json).
+2. JERARQUÍA DE 6 CAPAS EN "positive":
+   - Capa 1: Trigger word(s) del LoRA + conteo/sujeto (1girl, solo / 1boy, solo) + arquetipo (furry, wolf girl, anthro, human, etc.).
+   - Capa 2: Rasgos físicos invariables (pelaje/piel, ojos, esclerótica, cabello, orejas, cola, accesorios fijos).
+   - Capa 3: Expresión facial y mirada.
+   - Capa 4: Pose, acción, posición de extremidades y ángulo de cámara (from below, foreshortening, etc.).
+   - Capa 5: Vestimenta detallada o estado sin contradicciones.
+   - Capa 6: Entorno, iluminación, atmósfera + etiquetas de calidad (masterpiece, best quality, newest) + llamada al LoRA (<lora:archivo:peso>).
+3. GESTIÓN DE PESOS Y CONFLICTOS:
+   - Usa énfasis (tag:1.1) a (tag:1.25) máximo solo en detalles clave.
+   - Si hay varios personajes, usa BREAK entre descripciones y baja el peso del LoRA a 0.75-0.80.
+   - Adapta "negative" partiendo de: lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry`;
+
+const DEFAULT_LORA_PROFILES = [
+  {
+    id: 'loona_v1',
+    name: 'Loona Custom v1 (Illustrious)',
+    file: 'loona_illustrious_v1',
+    weight: 0.90,
+    trigger: 'loona_custom',
+    traits: '1girl, solo, furry, wolf girl, anthro, white fur, grey fur, red eyes, black sclera, white hair, spiked collar, fluffy tail'
+  },
+  {
+    id: 'universal_base',
+    name: 'Sin LoRA fijo (Illustrious Base)',
+    file: '',
+    weight: 0.85,
+    trigger: '',
+    traits: ''
+  }
+];
 
 const PROVIDERS = {
   gemini: {
@@ -27,12 +64,12 @@ const PROVIDERS = {
   chutes: {
     label: 'CHUTES API KEY (UNCENSORED)',
     placeholderKey: 'cpk_...',
-    placeholderModel: 'ej: dealignai/GLM-5.3-Flash-UNCENSORED-TEE',
-    defaultModel: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE',
+    placeholderModel: 'ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE',
+    defaultModel: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE',
     models: [
+      { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored (1M)' },
       { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored' },
       { id: 'coder3101/gemma-4-31b-it-heretic-TEE', name: 'Gemma 4 31B Heretic' },
-      { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored' },
       { id: 'orcarouter/Qwen3.8-27B-Uncensored', name: 'Qwen 3.8 27B Uncensored' }
     ]
   },
@@ -53,6 +90,7 @@ if (window.pdfjsLib) {
 }
 
 let currentChatId = null;
+let currentView = 'chat';
 let pendingImages = [];
 let pendingTextFiles = [];
 let isGenerating = false;
@@ -65,6 +103,7 @@ window.addEventListener('DOMContentLoaded', () => {
   economyMode = cfg.economy_mode !== false;
   updateEconomyButton();
   initApp();
+  initLoraStudio();
 });
 
 function migrateLegacyConfig() {
@@ -135,6 +174,29 @@ function getConfig() {
 
 function saveConfigObj(next) {
   localStorage.setItem(STORAGE_CFG, JSON.stringify(next));
+}
+
+// === NAVEGACIÓN ENTRE CHAT Y LORA STUDIO ===
+function switchView(viewName) {
+  currentView = viewName;
+  document.getElementById('view-chat').classList.toggle('active', viewName === 'chat');
+  document.getElementById('view-lora').classList.toggle('active', viewName === 'lora');
+  document.getElementById('nav-chat').classList.toggle('active', viewName === 'chat');
+  document.getElementById('nav-lora').classList.toggle('active', viewName === 'lora');
+
+  const quickBtn = document.getElementById('quick-view-btn');
+  if (viewName === 'lora') {
+    quickBtn.innerText = '💬 CHAT';
+    quickBtn.className = 'eco-btn active';
+  } else {
+    quickBtn.innerText = '🎨 LORA';
+    quickBtn.className = 'eco-btn off';
+  }
+  toggleSidebar(false);
+}
+
+function toggleViewQuick() {
+  switchView(currentView === 'chat' ? 'lora' : 'chat');
 }
 
 function populateTopModelSelect(providerId) {
@@ -236,6 +298,7 @@ function renderSidebar(chats) {
 
 function newChat() {
   if (isGenerating) return;
+  switchView('chat');
   const chats = getAllChats();
   const chat = createChatObj();
   chats.unshift(chat);
@@ -248,6 +311,7 @@ function newChat() {
 
 function openChat(id) {
   if (isGenerating) return;
+  switchView('chat');
   currentChatId = id;
   const chats = getAllChats();
   const found = chats.find(c => c.id === id);
@@ -454,7 +518,7 @@ function splitThink(thinking, content) {
   return [thinking, content];
 }
 
-// === DOCUMENT VAULT: INDEXADO Y BÚSQUEDA PARA DOCUMENTOS DE +40 PÁGINAS ===
+// === DOCUMENT VAULT ===
 function buildDocumentChunks(docName, fullText) {
   const chunks = [];
   let start = 0;
@@ -500,7 +564,6 @@ function retrieveRelevantChunks(vaultDocs, query, topK = 8) {
   const selectedIds = new Set();
   const result = [];
 
-  // Siempre incluir el inicio de cada documento como ancla de contexto global
   vaultDocs.forEach(doc => {
     if (doc.chunks?.length > 0) {
       const first = doc.chunks[0];
@@ -534,7 +597,6 @@ function retrieveRelevantChunks(vaultDocs, query, topK = 8) {
     }
   }
 
-  // Si la consulta es general ("resume todo el libro"), muestrear bloques repartidos
   if (result.length < Math.min(topK, allChunks.length)) {
     const step = Math.max(1, Math.floor(allChunks.length / topK));
     for (let i = 0; i < allChunks.length && result.length < topK; i += step) {
@@ -639,7 +701,6 @@ async function sendMessage() {
   const slice = eco ? chat.messages.slice(-maxHist) : chat.messages;
   const activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
 
-  // Inyectar fragmentos relevantes del Document Vault si hay libros/docs largos en este chat
   const effectiveCfg = { ...cfg };
   if (chat.vault && chat.vault.length > 0) {
     const topK = eco ? 6 : 14;
@@ -662,13 +723,13 @@ async function sendMessage() {
     let result = { thinking: '', content: '' };
 
     if (providerId === 'gemini') {
-      result = await streamGeminiNative(effectiveCfg, profile, activeModel, slice, eco);
+      result = await streamGeminiNative(effectiveCfg, profile, activeModel, slice, eco, true);
     } else {
       const endpoint = providerId === 'chutes'
         ? 'https://llm.chutes.ai/v1/chat/completions'
         : (profile.custom_url || '').trim();
       if (!endpoint) throw new Error('Configura una URL válida en Neural Config.');
-      result = await streamOpenAICompatible(effectiveCfg, profile, endpoint, activeModel, slice, eco);
+      result = await streamOpenAICompatible(effectiveCfg, profile, endpoint, activeModel, slice, eco, true);
     }
 
     const updatedChats = getAllChats();
@@ -689,7 +750,7 @@ async function sendMessage() {
   }
 }
 
-async function streamGeminiNative(cfg, profile, model, slice, eco) {
+async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat = true) {
   const cleanKey = profile.api_key.trim();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse&key=${encodeURIComponent(cleanKey)}`;
 
@@ -781,7 +842,7 @@ async function streamGeminiNative(cfg, profile, model, slice, eco) {
             fullContent += p.text;
           }
         }
-        updateStream(fullThinking, fullContent);
+        if (renderToChat) updateStream(fullThinking, fullContent);
       } catch {}
     }
   }
@@ -793,7 +854,7 @@ async function streamGeminiNative(cfg, profile, model, slice, eco) {
   return { thinking: fullThinking, content: fullContent };
 }
 
-async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco) {
+async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco, renderToChat = true) {
   const apiMessages = [];
   if (cfg.system_prompt && cfg.system_prompt.trim()) {
     apiMessages.push({ role: 'system', content: cfg.system_prompt.trim() });
@@ -860,7 +921,7 @@ async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco)
         fullThinking += delta.reasoning_content || '';
         fullContent += delta.content || '';
         const [t, c] = splitThink(fullThinking, fullContent);
-        updateStream(t, c);
+        if (renderToChat) updateStream(t, c);
       } catch {}
     }
   }
@@ -882,6 +943,282 @@ function updateStream(thinking, content) {
 function finishStream(st) {
   isGenerating = false;
   document.getElementById('status').innerText = st;
+}
+
+// === LORA & PROMPT STUDIO ===
+function getLoraProfiles() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_LORAS) || 'null');
+    if (Array.isArray(saved) && saved.length > 0) return saved;
+  } catch {}
+  localStorage.setItem(STORAGE_LORAS, JSON.stringify(DEFAULT_LORA_PROFILES));
+  return [...DEFAULT_LORA_PROFILES];
+}
+
+function saveLoraProfiles(list) {
+  localStorage.setItem(STORAGE_LORAS, JSON.stringify(list));
+}
+
+function getSavedPrompts() {
+  try {
+    return JSON.parse(localStorage.getItem(STORAGE_SAVED_PROMPTS) || '[]');
+  } catch {
+    return [];
+  }
+}
+
+function savePromptsList(list) {
+  localStorage.setItem(STORAGE_SAVED_PROMPTS, JSON.stringify(list));
+}
+
+function initLoraStudio() {
+  renderLoraProfilesSelect();
+  renderSavedPrompts();
+}
+
+function renderLoraProfilesSelect() {
+  const profiles = getLoraProfiles();
+  const sel = document.getElementById('lora-profile-select');
+  sel.innerHTML = '';
+  profiles.forEach(p => {
+    const opt = document.createElement('option');
+    opt.value = p.id;
+    opt.textContent = p.file ? `${p.name} (<lora:${p.file}:${p.weight}>)` : p.name;
+    sel.appendChild(opt);
+  });
+  onSelectLoraProfile();
+}
+
+function onSelectLoraProfile() {
+  const profiles = getLoraProfiles();
+  const id = document.getElementById('lora-profile-select').value;
+  const p = profiles.find(item => item.id === id) || profiles[0];
+  const metaBox = document.getElementById('lora-active-meta');
+  if (!p) return;
+  metaBox.innerHTML = p.file
+    ? `<strong>Archivo:</strong> <code>&lt;lora:${escapeHtml(p.file)}:${p.weight}&gt;</code> | <strong>Trigger:</strong> <code>${escapeHtml(p.trigger || 'ninguno')}</code><br><strong>Base:</strong> ${escapeHtml(p.traits || 'Sin rasgos fijos')}`
+    : `<strong>Modo Base:</strong> Compilación pura con etiquetas nativas de Illustrious-XL sin LoRA fijo.`;
+}
+
+function openLoraModal() {
+  document.getElementById('new-lora-name').value = '';
+  document.getElementById('new-lora-file').value = '';
+  document.getElementById('new-lora-weight').value = '0.90';
+  document.getElementById('new-lora-trigger').value = '';
+  document.getElementById('new-lora-traits').value = '';
+  document.getElementById('lora-modal').style.display = 'flex';
+}
+
+function closeLoraModal() {
+  document.getElementById('lora-modal').style.display = 'none';
+}
+
+function saveNewLoraProfile() {
+  const name = document.getElementById('new-lora-name').value.trim();
+  const file = document.getElementById('new-lora-file').value.trim().replace(/\.safetensors$/i, '');
+  const weight = parseFloat(document.getElementById('new-lora-weight').value) || 0.9;
+  const trigger = document.getElementById('new-lora-trigger').value.trim();
+  const traits = document.getElementById('new-lora-traits').value.trim();
+
+  if (!name) {
+    alert('Ponle un nombre al perfil LoRA.');
+    return;
+  }
+
+  const profiles = getLoraProfiles();
+  const newItem = {
+    id: 'lora_' + Math.random().toString(36).substring(2, 8),
+    name,
+    file,
+    weight,
+    trigger,
+    traits
+  };
+  profiles.unshift(newItem);
+  saveLoraProfiles(profiles);
+  renderLoraProfilesSelect();
+  document.getElementById('lora-profile-select').value = newItem.id;
+  onSelectLoraProfile();
+  closeLoraModal();
+}
+
+function deleteSelectedLora() {
+  const id = document.getElementById('lora-profile-select').value;
+  if (id === 'loona_v1' || id === 'universal_base') {
+    alert('Los perfiles base no se eliminan.');
+    return;
+  }
+  const profiles = getLoraProfiles().filter(p => p.id !== id);
+  saveLoraProfiles(profiles);
+  renderLoraProfilesSelect();
+}
+
+async function compileLoraPrompt() {
+  if (isGenerating) return;
+  const cfg = getConfig();
+  const providerId = cfg.active_provider || 'gemini';
+  const profile = cfg.profiles[providerId];
+
+  if (!profile.api_key && providerId !== 'custom') {
+    openSettings();
+    return;
+  }
+
+  const scene = document.getElementById('lora-scene-input').value.trim();
+  if (!scene) {
+    alert('Describe la escena que quieres compilar.');
+    return;
+  }
+
+  const loraId = document.getElementById('lora-profile-select').value;
+  const loraObj = getLoraProfiles().find(p => p.id === loraId) || DEFAULT_LORA_PROFILES[0];
+  const bias = document.getElementById('lora-style-bias').value;
+
+  let weightToUse = loraObj.weight;
+  let biasInstructions = '';
+  if (bias === 'sfw_strict') {
+    weightToUse = Math.min(loraObj.weight, 0.85);
+    biasInstructions = 'El usuario exige armadura/ropa cerrada y cero contenido NSFW: añade "full armor, covered navel, baggy clothes" en positive y "cleavage, tight clothes, bodysuit, skin-tight, nsfw, nude" en negative.';
+  } else if (bias === 'dynamic_action') {
+    weightToUse = 0.85;
+    biasInstructions = 'Escena de acción dinámica o escorzo extremo: usa peso de LoRA 0.85 y refuerza pose, cámara y movimiento.';
+  } else if (bias === 'portrait_high') {
+    weightToUse = 0.95;
+    biasInstructions = 'Retrato o plano medio de alta fidelidad: usa peso de LoRA 0.95 y refuerza expresión y detalles faciales.';
+  }
+
+  const userDirective =
+    `PERFIL LORA:\n` +
+    `- Archivo: ${loraObj.file || 'Ninguno'}\n` +
+    `- Peso objetivo: ${weightToUse}\n` +
+    `- Trigger word: ${loraObj.trigger || 'Ninguno'}\n` +
+    `- Rasgos fijos (Capas 1 y 2): ${loraObj.traits || 'Dedúcelos de la escena'}\n` +
+    `- Ajuste de estilo: ${biasInstructions || 'Estándar'}\n\n` +
+    `ESCENA SOLICITADA:\n${scene}`;
+
+  const studioCfg = {
+    ...cfg,
+    temperature: 0.4,
+    system_prompt: LORA_COMPILER_SYSTEM_PROMPT
+  };
+
+  const activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
+  const slice = [{ role: 'user', content: userDirective, images: [] }];
+
+  isGenerating = true;
+  document.getElementById('status').innerText = 'COMPILING';
+
+  try {
+    let result = { thinking: '', content: '' };
+    if (providerId === 'gemini') {
+      result = await streamGeminiNative(studioCfg, profile, activeModel, slice, true, false);
+    } else {
+      const endpoint = providerId === 'chutes'
+        ? 'https://llm.chutes.ai/v1/chat/completions'
+        : (profile.custom_url || '').trim();
+      result = await streamOpenAICompatible(studioCfg, profile, endpoint, activeModel, slice, true, false);
+    }
+
+    const parsed = parseDanbooruJson(result.content, loraObj, weightToUse);
+    document.getElementById('out-positive').value = parsed.positive;
+    document.getElementById('out-negative').value = parsed.negative;
+    document.getElementById('lora-output-card').style.display = 'flex';
+    finishStream('READY');
+  } catch (err) {
+    alert('Error al compilar prompt: ' + err.message);
+    finishStream('ERR');
+  }
+}
+
+function parseDanbooruJson(rawText, loraObj, weight) {
+  const cleaned = rawText.replace(/```json/gi, '').replace(/```/g, '').trim();
+  try {
+    const obj = JSON.parse(cleaned);
+    if (obj.positive && obj.negative) {
+      return { positive: obj.positive.trim(), negative: obj.negative.trim() };
+    }
+  } catch {}
+
+  const posMatch = cleaned.match(/"positive"\s*:\s*"([^"]+)"/i);
+  const negMatch = cleaned.match(/"negative"\s*:\s*"([^"]+)"/i);
+  if (posMatch && negMatch) {
+    return { positive: posMatch[1].trim(), negative: negMatch[1].trim() };
+  }
+
+  const suffix = loraObj.file ? `, masterpiece, best quality, newest, <lora:${loraObj.file}:${weight}>` : ', masterpiece, best quality, newest';
+  return {
+    positive: cleaned.replace(/\n+/g, ', ') + suffix,
+    negative: 'lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry'
+  };
+}
+
+function copyField(elementId, btnEl) {
+  const val = document.getElementById(elementId).value;
+  if (!val) return;
+  navigator.clipboard.writeText(val).then(() => {
+    const orig = btnEl.innerText;
+    btnEl.innerText = '✓ COPIADO';
+    setTimeout(() => { btnEl.innerText = orig; }, 1400);
+  });
+}
+
+function saveCurrentCompiledPrompt() {
+  const pos = document.getElementById('out-positive').value.trim();
+  const neg = document.getElementById('out-negative').value.trim();
+  const scene = document.getElementById('lora-scene-input').value.trim();
+  if (!pos) return;
+
+  const list = getSavedPrompts();
+  list.unshift({
+    id: 'prm_' + Math.random().toString(36).substring(2, 8),
+    title: scene.slice(0, 42) + (scene.length > 42 ? '...' : ''),
+    positive: pos,
+    negative: neg,
+    date: new Date().toLocaleDateString()
+  });
+  savePromptsList(list);
+  renderSavedPrompts();
+}
+
+function renderSavedPrompts() {
+  const list = getSavedPrompts();
+  document.getElementById('saved-prompts-count').innerText = list.length;
+  const container = document.getElementById('saved-prompts-list');
+  if (list.length === 0) {
+    container.innerHTML = `<div style="font-size:12px; color:#7c86ab;">Aún no tienes prompts guardados. Compila uno arriba y dale a "Guardar en Bóveda".</div>`;
+    return;
+  }
+
+  container.innerHTML = '';
+  list.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'saved-item';
+    div.innerHTML = `
+      <div class="saved-item-top">
+        <span class="saved-item-title">${escapeHtml(item.title)}</span>
+        <div style="display:flex; gap:6px;">
+          <button class="copy-btn" onclick="loadSavedPrompt('${item.id}')">Cargar</button>
+          <button class="del-btn" onclick="deleteSavedPrompt('${item.id}')">✕</button>
+        </div>
+      </div>
+      <div class="saved-item-tags">${escapeHtml(item.positive)}</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+function loadSavedPrompt(id) {
+  const item = getSavedPrompts().find(p => p.id === id);
+  if (!item) return;
+  document.getElementById('out-positive').value = item.positive;
+  document.getElementById('out-negative').value = item.negative;
+  document.getElementById('lora-output-card').style.display = 'flex';
+}
+
+function deleteSavedPrompt(id) {
+  const list = getSavedPrompts().filter(p => p.id !== id);
+  savePromptsList(list);
+  renderSavedPrompts();
 }
 
 function onProviderChange() {
