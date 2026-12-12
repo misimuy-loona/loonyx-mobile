@@ -18,37 +18,114 @@
       <span class="brand-title">LOONYX MOBILE</span>
       <span class="brand-tag">PWA // MULTI-API</span>
     </div>
+
+    <div class="nav-tabs">
+      <button id="nav-chat" class="nav-tab active" onclick="switchView('chat')">💬 Chat & Lore</button>
+      <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Studio</button>
+    </div>
+
     <button class="btn-new" onclick="newChat()">+ Nueva sesión</button>
     <div id="chat-list"></div>
-    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & LoRA</button>
+    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & API</button>
   </div>
 
   <div id="main">
     <div id="topbar">
-      <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+      <div style="display:flex; align-items:center; gap:8px; min-width:0;">
         <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()">☰</button>
         <select id="model-select" onchange="saveModel()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-        <button id="lora-mode-btn" class="mode-btn off" onclick="toggleLoraMode()" title="Alternar Modo Historia / Compilador LoRA">💬 HISTORIA</button>
+      <div style="display:flex; align-items:center; gap:6px; flex-shrink:0;">
+        <button id="quick-view-btn" class="eco-btn off" onclick="toggleViewQuick()">🎨 LORA</button>
         <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
         <span id="status">READY</span>
       </div>
     </div>
 
-    <div id="messages"></div>
+    <!-- VISTA 1: CHAT NARRATIVO / LORE -->
+    <div id="view-chat" class="view-panel active">
+      <div id="messages"></div>
 
-    <div id="input-wrap">
-      <div id="preview-bar"></div>
-      <div class="input-box">
-        <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
-        <button class="icon-btn" title="Adjuntar fotos, PDF (+40 págs), Word o texto" onclick="document.getElementById('file-input').click()">+</button>
-        <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
-        <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
+      <div id="input-wrap">
+        <div id="preview-bar"></div>
+        <div class="input-box">
+          <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
+          <button class="icon-btn" title="Adjuntar fotos, PDF (+40 págs), Word o texto" onclick="document.getElementById('file-input').click()">+</button>
+          <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
+          <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- VISTA 2: LORA & DANBOORU PROMPT STUDIO -->
+    <div id="view-lora" class="view-panel">
+      <div class="studio-scroll">
+        <div class="studio-card">
+          <div class="studio-head">
+            <h3>// COMPILADOR DANBOORU (ILLUSTRIOUS / SDXL)</h3>
+            <span class="badge-clip">6-LAYER CLIP</span>
+          </div>
+
+          <label>SELECCIONAR PERFIL DE LORA</label>
+          <div style="display:flex; gap:8px;">
+            <select id="lora-profile-select" onchange="onSelectLoraProfile()" style="flex:1;"></select>
+            <button class="btn-mini" onclick="openLoraModal()">+ Nuevo LoRA</button>
+            <button class="btn-mini danger" onclick="deleteSelectedLora()">✕</button>
+          </div>
+
+          <div id="lora-active-meta" class="meta-box"></div>
+
+          <label>DESCRIPCIÓN DE LA ESCENA, POSE, ROPA E ILUMINACIÓN</label>
+          <textarea id="lora-scene-input" rows="3" placeholder="Ej: Loona con armadura táctica negra y roja deslizándose en contrapicado bajo lluvia de neón..."></textarea>
+
+          <div style="display:flex; gap:8px; align-items:center;">
+            <select id="lora-style-bias" style="flex:1;">
+              <option value="balanced">Balanceado (Peso estándar del LoRA)</option>
+              <option value="sfw_strict">Anti-NSFW / Armadura cerrada (Frena sesgo WAI)</option>
+              <option value="dynamic_action">Acción dinámica / Perspectiva extrema (Peso 0.85)</option>
+              <option value="portrait_high">Retrato / Máxima fidelidad (Peso 0.95)</option>
+            </select>
+            <button class="btn-new" onclick="compileLoraPrompt()">⚡ Compilar</button>
+          </div>
+        </div>
+
+        <!-- RESULTADO COMPILADO -->
+        <div id="lora-output-card" class="studio-card" style="display:none;">
+          <div class="studio-head">
+            <h3>// SALIDA LISTA PARA FORGE</h3>
+            <button class="btn-mini accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar en Bóveda</button>
+          </div>
+
+          <div class="code-block-wrap">
+            <div class="code-bar">
+              <span>POSITIVE PROMPT</span>
+              <button class="copy-btn" onclick="copyField('out-positive', this)">📋 COPIAR</button>
+            </div>
+            <textarea id="out-positive" rows="4" readonly></textarea>
+          </div>
+
+          <div class="code-block-wrap">
+            <div class="code-bar">
+              <span>NEGATIVE PROMPT</span>
+              <button class="copy-btn" onclick="copyField('out-negative', this)">📋 COPIAR</button>
+            </div>
+            <textarea id="out-negative" rows="3" readonly></textarea>
+          </div>
+        </div>
+
+        <!-- PROMPTS GUARDADOS -->
+        <div class="studio-card">
+          <div class="studio-head">
+            <h3>// BÓVEDA DE PROMPTS GUARDADOS</h3>
+            <span id="saved-prompts-count" class="badge-clip">0</span>
+          </div>
+          <div id="saved-prompts-list" class="saved-list"></div>
+        </div>
       </div>
     </div>
   </div>
 
+  <!-- MODAL CONFIGURACIÓN API -->
   <div id="modal">
     <div class="modal-card">
       <h3>// Neural Config & Multi-API</h3>
@@ -71,31 +148,45 @@
       <label>MODELO PERSONALIZADO (OPCIONAL, SOBRESCRIBE EL SELECTOR)</label>
       <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">
 
-      <div style="display:flex; gap:8px;">
-        <div style="flex:1;">
-          <label>TEMPERATURE</label>
-          <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
-        </div>
-        <div style="flex:1;">
-          <label>HISTORIAL AHORRO</label>
-          <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
-        </div>
-      </div>
+      <label>TEMPERATURE (0.7 - 0.9 RECOMENDADO)</label>
+      <input type="number" step="0.1" min="0" max="2" id="cfg-temp" value="0.7">
 
-      <label>PERFIL / LORA ACTIVO (PARA MODO 🎨 LORA)</label>
-      <select id="cfg-lora-preset" onchange="applyLoraPreset()">
-        <option value="universal">Universal (Multi-LoRA / Sin personaje fijo)</option>
-        <option value="loona">loona_illustrious_v1 (Loona Custom 0.90)</option>
-        <option value="custom_char">Personaje Personalizado (Editar abajo)</option>
-      </select>
-      <textarea id="cfg-lora-context" rows="3" placeholder="Ej: LoRA: <lora:mi_lora:0.9>, Trigger: mi_trigger, Rasgos: ..."></textarea>
+      <label>MENSAJES EN MODO AHORRO (VENTANA DE MEMORIA)</label>
+      <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="10">
 
-      <label>SYSTEM PROMPT (MODO HISTORIA / LORE)</label>
+      <label>SYSTEM PROMPT (DIRECTIVA BASE PARA CHAT)</label>
       <textarea id="cfg-sys" rows="4"></textarea>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
         <button class="btn-settings" onclick="closeSettings()">Cancelar</button>
         <button class="btn-new" onclick="saveSettings()">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL NUEVO LORA -->
+  <div id="lora-modal">
+    <div class="modal-card">
+      <h3>// Registrar Perfil LoRA</h3>
+
+      <label>NOMBRE VISIBLE EN LA LISTA</label>
+      <input type="text" id="new-lora-name" placeholder="ej: Nyx Custom v1">
+
+      <label>ARCHIVO SAFETENSORS (SIN EXTENSIÓN)</label>
+      <input type="text" id="new-lora-file" placeholder="ej: nyx_illustrious_v1">
+
+      <label>PESO POR DEFECTO (0.70 - 1.0)</label>
+      <input type="number" step="0.05" min="0.1" max="1.5" id="new-lora-weight" value="0.90">
+
+      <label>TRIGGER WORD(S)</label>
+      <input type="text" id="new-lora-trigger" placeholder="ej: nyx_custom">
+
+      <label>RASGOS FÍSICOS INVARIABLES (CAPA 1 Y 2 DANBOORU)</label>
+      <textarea id="new-lora-traits" rows="3" placeholder="ej: 1boy, solo, purple hair, glowing purple eyes, pale skin, dark jacket"></textarea>
+
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
+        <button class="btn-settings" onclick="closeLoraModal()">Cancelar</button>
+        <button class="btn-new" onclick="saveNewLoraProfile()">Guardar LoRA</button>
       </div>
     </div>
   </div>
