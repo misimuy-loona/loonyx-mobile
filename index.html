@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=9">
+  <link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -53,10 +53,7 @@
         <span class="rp-badge">🎭 RP</span>
         <select id="rp-active-select" onchange="onSelectRpCard()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:5px;">
-        <button class="btn-mini accent" onclick="illustrateLatestRpTurn()" title="Generar imagen de la escena actual en su caja">🖼️ Escena</button>
-        <button class="btn-mini" onclick="openRpModal()">Ficha</button>
-      </div>
+      <button class="btn-mini" onclick="openRpModal()">Editar Ficha</button>
     </div>
 
     <!-- VISTA 1: CHAT NARRATIVO / ROLEPLAY -->
@@ -69,23 +66,22 @@
           <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
           <button class="icon-btn" title="Adjuntar fotos, PDF (+40 págs), Word o texto" onclick="document.getElementById('file-input').click()">+</button>
           <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
-          <button class="icon-btn" title="Generar imagen desde lo escrito o último turno" onclick="illustrateFromInputOrTurn()">🖼️</button>
           <button class="icon-btn" title="Regenerar última respuesta" onclick="regenerateLast()">↻</button>
           <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
         </div>
       </div>
     </div>
 
-    <!-- VISTA 2: LORA & DANBOORU PROMPT STUDIO -->
+    <!-- VISTA 2: LORA & DANBOORU/3D SUPER DICTIONARY STUDIO -->
     <div id="view-lora" class="view-panel">
       <div class="studio-scroll">
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// COMPILADOR DANBOORU & GENERADOR CHUTES</h3>
-            <span class="badge-clip">UNCENSORED</span>
+            <h3>// COMPILADOR DANBOORU & 3D (SÚPER DICCIONARIO)</h3>
+            <span class="badge-clip">FORGE // UNCENSORED</span>
           </div>
 
-          <label>SELECCIONAR PERFIL DE LORA (PARA FORGE)</label>
+          <label>SELECCIONAR PERFIL DE LORA</label>
           <div style="display:flex; gap:8px;">
             <select id="lora-profile-select" onchange="onSelectLoraProfile()" style="flex:1;"></select>
             <button class="btn-mini" onclick="openLoraModal()">+ Nuevo LoRA</button>
@@ -94,39 +90,41 @@
 
           <div id="lora-active-meta" class="meta-box"></div>
 
-          <label>DESCRIPCIÓN DE LA ESCENA (SIN RESTRICCIONES)</label>
-          <textarea id="lora-scene-input" rows="3" placeholder="Describe exactamente la pose, expresión, ropa o desnudez, iluminación y entorno..."></textarea>
+          <label>MOTOR VISUAL / ESTILO DE RENDERIZADO</label>
+          <select id="lora-render-style">
+            <option value="2d_anime">2D Anime / Ilustración (Illustrious Nativo)</option>
+            <option value="3d_cgi">3D CGI Cinematográfico (Blender / Ray Tracing)</option>
+            <option value="3d_stylized">3D Estilizado / Figura Esculpida</option>
+          </select>
+
+          <label>DESCRIPCIÓN DE LA ESCENA (SIN RESTRICCIONES NI CENSURA)</label>
+          <textarea id="lora-scene-input" rows="3" placeholder="Describe exactamente pose, ángulo, expresión, ropa o anatomía explícita, fluidos, acción, luces y entorno..."></textarea>
 
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <select id="lora-style-bias" style="flex:1; min-width:180px;">
-              <option value="uncensored_full">Sin filtro / Fidelidad máxima (Peso 0.92)</option>
-              <option value="dynamic_action">Acción dinámica / Perspectiva extrema (Peso 0.85)</option>
-              <option value="multi_char">Varios personajes / BREAK anti-sangrado (Peso 0.78)</option>
+              <option value="uncensored_full">Sin filtro / Explícito total (Peso máx)</option>
+              <option value="dynamic_action">Acción dinámica / Escorzo extremo</option>
+              <option value="multi_char">Varios personajes / BREAK anti-sangrado</option>
               <option value="sfw_strict">Armadura / Ropa cerrada (Frena sesgo WAI)</option>
             </select>
             <button class="btn-new" onclick="compileLoraPrompt()">⚡ Compilar Tags</button>
           </div>
+          <div style="font-size:11px; color:#8c96bd;">* Blindado con diccionario Danbooru/e621 completo. Listo para copiar y pegar en tu Forge local.</div>
         </div>
 
-        <!-- RESULTADO COMPILADO + CAJA DE IMAGEN CHUTES -->
+        <!-- RESULTADO COMPILADO -->
         <div id="lora-output-card" class="studio-card" style="display:none;">
           <div class="studio-head">
-            <h3>// SALIDA LISTA PARA FORGE / CHUTES</h3>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-mini accent" onclick="generateStudioChutesImage()">🚀 Generar aquí (Chutes)</button>
-              <button class="btn-mini" onclick="saveCurrentCompiledPrompt()">💾 Guardar</button>
-            </div>
+            <h3>// SALIDA LISTA PARA FORGE (WAI-ILLUSTRIOUS)</h3>
+            <button class="btn-mini accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar en Bóveda</button>
           </div>
-
-          <!-- CAJA DE RENDERIZADO DE IMAGEN EN STUDIO -->
-          <div id="studio-img-box" class="render-box" style="display:none;"></div>
 
           <div class="code-block-wrap">
             <div class="code-bar">
               <span>POSITIVE PROMPT</span>
               <button class="copy-btn" onclick="copyField('out-positive', this)">📋 COPIAR</button>
             </div>
-            <textarea id="out-positive" rows="4" readonly></textarea>
+            <textarea id="out-positive" rows="5" readonly></textarea>
           </div>
 
           <div class="code-block-wrap">
@@ -155,7 +153,7 @@
     <div class="modal-card">
       <h3>// Neural Config & Multi-API</h3>
 
-      <label>PROVEEDOR DE TEXTO ACTIVO</label>
+      <label>PROVEEDOR DE IA ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
         <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma / GLM)</option>
         <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
@@ -170,21 +168,8 @@
       <label id="cfg-key-label">API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
       <input type="password" id="cfg-key" placeholder="cpk_...">
 
-      <label>MODELO TEXTO PERSONALIZADO (OPCIONAL)</label>
+      <label>MODELO PERSONALIZADO (OPCIONAL, SOBRESCRIBE EL SELECTOR)</label>
       <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">
-
-      <!-- SELECTOR DE MODELO DE IMAGEN CHUTES -->
-      <div class="safety-box">
-        <label style="color:#ff70b0;">🖼️ MODELO DE IMAGEN CHUTES (PARA CAJAS RP / STUDIO)</label>
-        <select id="cfg-chutes-img-model">
-          <option value="Hunyuan-Image-3">Hunyuan Image 3 (Hunyuan-Image-3)</option>
-          <option value="Z-Image-Turbo">Z Image Turbo (Z-Image-Turbo)</option>
-          <option value="Qwen-Image">Qwen Image (Qwen-Image)</option>
-          <option value="Image-Classic">Image Classic (Image-Classic)</option>
-        </select>
-        <input type="text" id="cfg-chutes-img-custom" placeholder="Slug exacto copiado de Chutes o URL https://...chutes.ai/generate">
-        <div style="font-size:11px; color:#8c96bd;">Si pegas el slug copiado de Chutes aquí arriba, sobrescribe el selector.</div>
-      </div>
 
       <div style="display:flex; gap:8px;">
         <div style="flex:1;">
@@ -273,11 +258,8 @@
       <label>TU PERSONAJE (USER)</label>
       <input type="text" id="rp-card-user" placeholder="ej: Nyx (portador de la dimensión oscura, sarcástico y protector)">
 
-      <label>APARIENCIA VISUAL DE LOS PERSONAJES (PARA GENERAR IMÁGENES EN RP)</label>
-      <textarea id="rp-card-visual" rows="2" placeholder="ej: anthro white and grey wolf girl, red eyes with black sclera, white hair, black spiked collar, fluffy tail, anime illustration style"></textarea>
-
       <label>PERSONAJES DE LA IA, PERSONALIDAD, LORE Y ESCENARIO</label>
-      <textarea id="rp-card-lore" rows="5" placeholder="Describe personalidad, relación, tono (intenso, romántico, acción, sin censura) y situación inicial..."></textarea>
+      <textarea id="rp-card-lore" rows="6" placeholder="Describe personalidad, relación, tono (intenso, romántico, acción, sin censura) y situación inicial..."></textarea>
 
       <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
         <button class="btn-settings" onclick="closeRpModal()">Cerrar</button>
@@ -315,6 +297,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>
