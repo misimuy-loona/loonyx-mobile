@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -16,12 +16,12 @@
   <div id="sidebar">
     <div class="brand-header">
       <span class="brand-title">LOONYX MOBILE</span>
-      <span class="brand-tag">PWA // MULTI-API</span>
+      <span class="brand-tag">PWA // ANTI-AMNESIA</span>
     </div>
 
     <div class="nav-tabs">
       <button id="nav-chat" class="nav-tab active" onclick="switchView('chat')">💬 Chat & RP</button>
-      <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Studio</button>
+      <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Director</button>
     </div>
 
     <div style="display:flex; gap:6px;">
@@ -42,6 +42,7 @@
       <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
         <button id="rp-toggle-btn" class="eco-btn off" onclick="toggleRoleplayMode()" title="Activar/Desactivar Modo Roleplay">🎭 RP: OFF</button>
         <button id="quick-view-btn" class="eco-btn off" onclick="toggleViewQuick()">🎨 LORA</button>
+        <button id="memory-btn" class="eco-btn off" onclick="openMemoryModal()" title="Ver/Editar Memoria Anti-Amnesia">🧠</button>
         <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
         <span id="status">READY</span>
       </div>
@@ -53,7 +54,10 @@
         <span class="rp-badge">🎭 RP</span>
         <select id="rp-active-select" onchange="onSelectRpCard()"></select>
       </div>
-      <button class="btn-mini" onclick="openRpModal()">Editar Ficha</button>
+      <div style="display:flex; align-items:center; gap:5px;">
+        <button class="btn-mini accent" onclick="openMemoryModal()" title="Memoria rodante anti-amnesia">🧠 Estado</button>
+        <button class="btn-mini" onclick="openRpModal()">Ficha</button>
+      </div>
     </div>
 
     <!-- VISTA 1: CHAT NARRATIVO / ROLEPLAY -->
@@ -72,51 +76,66 @@
       </div>
     </div>
 
-    <!-- VISTA 2: LORA & DANBOORU/3D SUPER DICTIONARY STUDIO -->
+    <!-- VISTA 2: LORA DIRECTOR (CHAT CREATIVO + COMPILADOR SECUENCIAL 2D/3D) -->
     <div id="view-lora" class="view-panel">
       <div class="studio-scroll">
+        <!-- CONFIGURACIÓN DEL LORA Y MOTOR VISUAL -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// COMPILADOR DANBOORU & 3D (SÚPER DICCIONARIO)</h3>
-            <span class="badge-clip">FORGE // UNCENSORED</span>
+            <h3>// DIRECTOR DE ARTE & CONTINUIDAD (2D / 3D CGI)</h3>
+            <span class="badge-clip">UNCENSORED // FORGE</span>
           </div>
 
-          <label>SELECCIONAR PERFIL DE LORA</label>
           <div style="display:flex; gap:8px;">
             <select id="lora-profile-select" onchange="onSelectLoraProfile()" style="flex:1;"></select>
-            <button class="btn-mini" onclick="openLoraModal()">+ Nuevo LoRA</button>
+            <button class="btn-mini" onclick="openLoraModal()">+ LoRA</button>
             <button class="btn-mini danger" onclick="deleteSelectedLora()">✕</button>
           </div>
 
           <div id="lora-active-meta" class="meta-box"></div>
 
-          <label>MOTOR VISUAL / ESTILO DE RENDERIZADO</label>
-          <select id="lora-render-style">
-            <option value="2d_anime">2D Anime / Ilustración (Illustrious Nativo)</option>
-            <option value="3d_cgi">3D CGI Cinematográfico (Blender / Ray Tracing)</option>
-            <option value="3d_stylized">3D Estilizado / Figura Esculpida</option>
-          </select>
-
-          <label>DESCRIPCIÓN DE LA ESCENA (SIN RESTRICCIONES NI CENSURA)</label>
-          <textarea id="lora-scene-input" rows="3" placeholder="Describe exactamente pose, ángulo, expresión, ropa o anatomía explícita, fluidos, acción, luces y entorno..."></textarea>
-
-          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-            <select id="lora-style-bias" style="flex:1; min-width:180px;">
-              <option value="uncensored_full">Sin filtro / Explícito total (Peso máx)</option>
-              <option value="dynamic_action">Acción dinámica / Escorzo extremo</option>
-              <option value="multi_char">Varios personajes / BREAK anti-sangrado</option>
-              <option value="sfw_strict">Armadura / Ropa cerrada (Frena sesgo WAI)</option>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <select id="lora-render-style" style="flex:1; min-width:150px;">
+              <option value="2d_anime">2D Anime / Ilustración</option>
+              <option value="3d_cgi">3D CGI (Blender / Ray Tracing)</option>
+              <option value="3d_stylized">3D Estilizado / Figura</option>
             </select>
-            <button class="btn-new" onclick="compileLoraPrompt()">⚡ Compilar Tags</button>
+            <select id="lora-style-bias" style="flex:1; min-width:165px;">
+              <option value="uncensored_full">Explícito total / Sin filtro</option>
+              <option value="dynamic_action">Acción dinámica / Escorzo</option>
+              <option value="multi_char">Multi-personaje (BREAK)</option>
+              <option value="sfw_strict">Ropa cerrada / Armadura</option>
+            </select>
           </div>
-          <div style="font-size:11px; color:#8c96bd;">* Blindado con diccionario Danbooru/e621 completo. Listo para copiar y pegar en tu Forge local.</div>
         </div>
 
-        <!-- RESULTADO COMPILADO -->
+        <!-- CHAT DE BRAINSTORMING & CONTINUIDAD CON EL DIRECTOR DE ARTE -->
+        <div class="studio-card">
+          <div class="studio-head">
+            <h3>// MESA DE IDEAS & CONTINUIDAD (ANTI-AMNESIA)</h3>
+            <div style="display:flex; gap:5px;">
+              <button class="btn-mini" onclick="clearStudioChat()" title="Limpiar charla y empezar nueva secuencia">🧹 Nueva Secuencia</button>
+            </div>
+          </div>
+
+          <div id="studio-chat-box" style="max-height:270px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:8px; background:#080a12; border:1px solid #202742; border-radius:8px;"></div>
+
+          <div class="input-box" style="padding:6px 8px;">
+            <textarea id="studio-chat-input" rows="2" placeholder="Discute ideas, pide ángulos, poses explícitas o describe la escena..." onkeydown="handleStudioKey(event)"></textarea>
+            <button class="icon-btn send-btn" title="Hablar con el Director" onclick="sendStudioMessage()">↑</button>
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-new" style="flex:1;" onclick="compileFromStudio()">⚡ Compilar Prompt de esta charla</button>
+            <button class="btn-mini accent" onclick="generateNextSequenceShot()" title="Mantiene ropa, luz y entorno del último prompt y avanza la acción">⏭ Siguiente Toma</button>
+          </div>
+        </div>
+
+        <!-- RESULTADO COMPILADO LISTO PARA FORGE -->
         <div id="lora-output-card" class="studio-card" style="display:none;">
           <div class="studio-head">
-            <h3>// SALIDA LISTA PARA FORGE (WAI-ILLUSTRIOUS)</h3>
-            <button class="btn-mini accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar en Bóveda</button>
+            <h3 id="compiled-shot-title">// TOMA #1 LISTA PARA FORGE</h3>
+            <button class="btn-mini accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar</button>
           </div>
 
           <div class="code-block-wrap">
@@ -139,7 +158,7 @@
         <!-- PROMPTS GUARDADOS -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// BÓVEDA DE PROMPTS GUARDADOS</h3>
+            <h3>// BÓVEDA DE TOMAS Y PROMPTS</h3>
             <span id="saved-prompts-count" class="badge-clip">0</span>
           </div>
           <div id="saved-prompts-list" class="saved-list"></div>
@@ -155,7 +174,7 @@
 
       <label>PROVEEDOR DE IA ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
-        <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma / GLM)</option>
+        <option value="chutes">Chutes AI (Uncensored — Gemma 4 31B / DeepSeek / Qwen)</option>
         <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
         <option value="custom">Custom Endpoint (OpenAI Compatible)</option>
       </select>
@@ -168,16 +187,16 @@
       <label id="cfg-key-label">API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
       <input type="password" id="cfg-key" placeholder="cpk_...">
 
-      <label>MODELO PERSONALIZADO (OPCIONAL, SOBRESCRIBE EL SELECTOR)</label>
-      <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE">
+      <label>MODELO PERSONALIZADO (OPCIONAL)</label>
+      <input type="text" id="cfg-custom-model" placeholder="ej: coder3101/gemma-4-31b-it-heretic-TEE">
 
       <div style="display:flex; gap:8px;">
         <div style="flex:1;">
           <label>TEMPERATURE (0.85 RP)</label>
-          <input type="number" step="0.05" min="0" max="2" id="cfg-temp" value="0.8">
+          <input type="number" step="0.05" min="0" max="2" id="cfg-temp" value="0.85">
         </div>
         <div style="flex:1;">
-          <label>HISTORIAL AHORRO</label>
+          <label>VENTANA AHORRO</label>
           <input type="number" step="1" min="4" max="60" id="cfg-max-hist" value="14">
         </div>
       </div>
@@ -268,6 +287,27 @@
     </div>
   </div>
 
+  <!-- MODAL MEMORIA RODANTE ANTI-AMNESIA -->
+  <div id="memory-modal">
+    <div class="modal-card">
+      <h3>// Memoria Rodante Anti-Amnesia</h3>
+      <div style="font-size:12px; color:#9ba5cc; line-height:1.45;">
+        Aquí se guarda el estado vivo de la sesión (ubicación, ropa/desnudez actual, poses, objetos y hechos clave) para que la IA nunca olvide nada aunque superes el límite de historial.
+      </div>
+
+      <label>ESTADO ACTUAL EN MEMORIA (EDITABLE)</label>
+      <textarea id="memory-editor-text" rows="7" placeholder="Aún no hay resumen acumulado. Se genera automáticamente al avanzar la historia o al pulsar Actualizar ahora."></textarea>
+
+      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px; flex-wrap:wrap;">
+        <button class="btn-mini accent" onclick="forceRefreshMemory()">↻ Sintetizar memoria ahora</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn-settings" onclick="closeMemoryModal()">Cerrar</button>
+          <button class="btn-new" onclick="saveMemoryManual()">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL NUEVO LORA -->
   <div id="lora-modal">
     <div class="modal-card">
@@ -297,6 +337,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
 </body>
 </html>
