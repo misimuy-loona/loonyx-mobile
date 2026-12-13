@@ -170,7 +170,8 @@ function getDefaultConfig() {
     max_history: 14,
     rp_enabled: false,
     rp_active_card: 'rp_anomalous_loona',
-    chutes_img_model: 'hunyuan-image-3',
+    chutes_img_model: 'Hunyuan-Image-3',
+    chutes_img_custom: '',
     profiles: {
       chutes: {
         api_key: '',
@@ -464,8 +465,21 @@ async function callChutesImageAPI(promptText) {
     throw new Error('Configura tu API Key de Chutes para generar imágenes.');
   }
 
-  const imgModel = cfg.chutes_img_model || 'hunyuan-image-3';
-  const endpoint = `https://image.chutes.ai/generate`;
+  const rawModel = (cfg.chutes_img_custom || cfg.chutes_img_model || 'Hunyuan-Image-3').trim();
+  let endpoint = 'https://image.chutes.ai/generate';
+  let bodyPayload = {
+    model: rawModel,
+    prompt: promptText,
+    width: 832,
+    height: 1152,
+    guidance_scale: 4.5,
+    num_inference_steps: rawModel.toLowerCase().includes('turbo') ? 8 : 24
+  };
+
+  if (rawModel.startsWith('http://') || rawModel.startsWith('https://')) {
+    endpoint = rawModel;
+    delete bodyPayload.model;
+  }
 
   const res = await fetch(endpoint, {
     method: 'POST',
@@ -473,19 +487,12 @@ async function callChutesImageAPI(promptText) {
       'Authorization': `Bearer ${apiKey}`,
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({
-      model: imgModel,
-      prompt: promptText,
-      width: 832,
-      height: 1152,
-      guidance_scale: 4.5,
-      num_inference_steps: imgModel === 'z-image-turbo' ? 8 : 24
-    })
+    body: JSON.stringify(bodyPayload)
   });
 
   if (!res.ok) {
     const errTxt = await res.text().catch(() => '');
-    throw new Error(`Chutes Image HTTP ${res.status}: ${errTxt.slice(0, 140)}`);
+    throw new Error(`Chutes Image HTTP ${res.status} (${rawModel}): ${errTxt.slice(0, 150)}`);
   }
 
   const contentType = res.headers.get('content-type') || '';
@@ -553,8 +560,8 @@ async function generateRpSceneBox(rawSceneText, isDirectPrompt) {
 
   const card = getRpCards().find(c => c.id === cfg.rp_active_card) || DEFAULT_RP_CARDS[0];
   const visualBase = card.visualTraits || '';
+  const activeImgModel = (cfg.chutes_img_custom || cfg.chutes_img_model || 'Hunyuan-Image-3').trim();
 
-  // Crear tarjeta temporal en el chat con su caja de render
   const chats = getAllChats();
   const chat = chats.find(c => c.id === currentChatId);
   const placeholderMsg = {
@@ -562,7 +569,7 @@ async function generateRpSceneBox(rawSceneText, isDirectPrompt) {
     content: '',
     renderedScene: {
       status: 'loading',
-      model: cfg.chutes_img_model || 'hunyuan-image-3',
+      model: activeImgModel,
       prompt: 'Traduciendo escena con DeepSeek Uncensored...',
       imageUrl: ''
     }
@@ -622,11 +629,10 @@ async function generateStudioChutesImage() {
   const rawPos = document.getElementById('out-positive').value.trim();
   if (!rawPos) return;
 
-  // Limpiar sintaxis exclusiva de Forge (<lora:...>) para que Hunyuan/Qwen lo interpreten limpio
   const cleanPrompt = rawPos.replace(/<lora:[^>]+>/gi, '').replace(/\s+,/g, ',').trim();
   const box = document.getElementById('studio-img-box');
   const cfg = getConfig();
-  const modelName = cfg.chutes_img_model || 'hunyuan-image-3';
+  const modelName = (cfg.chutes_img_custom || cfg.chutes_img_model || 'Hunyuan-Image-3').trim();
 
   box.style.display = 'flex';
   box.innerHTML = `<div class="render-box-head"><span>🖼️ GENERANDO EN CHUTES (${escapeHtml(modelName)})...</span></div>`;
@@ -770,7 +776,6 @@ function appendMessageDOM(role, content, thinking = '', images = [], renderedSce
     html += `</div>`;
   }
 
-  // Caja dedicada de escena ilustrada (Chutes Image)
   if (renderedScene) {
     if (renderedScene.status === 'loading') {
       html += `
@@ -793,7 +798,6 @@ function appendMessageDOM(role, content, thinking = '', images = [], renderedSce
     }
   }
 
-  // Botón rápido para ilustrar cualquier turno del asistente
   if (role === 'assistant' && content && content !== '...' && typeof msgIdx === 'number') {
     html += `
       <div class="msg-actions">
@@ -1096,7 +1100,6 @@ async function executeChatCompletion(chat, lastUserText) {
   document.getElementById('status').innerText = 'ACTIVE';
 
   const maxHist = parseInt(cfg.max_history, 10) || 14;
-  // Filtrar mensajes que solo eran cajas de imagen para no enviar turnos vacíos al LLM
   const textTurns = chat.messages.filter(m => m.content && m.content.trim().length > 0);
   const slice = eco ? textTurns.slice(-maxHist) : textTurns;
   const activeModel = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
@@ -1793,7 +1796,8 @@ function onProviderChange() {
 function openSettings() {
   const cfg = getConfig();
   document.getElementById('cfg-provider').value = cfg.active_provider || 'chutes';
-  document.getElementById('cfg-chutes-img-model').value = cfg.chutes_img_model || 'hunyuan-image-3';
+  document.getElementById('cfg-chutes-img-model').value = cfg.chutes_img_model || 'Hunyuan-Image-3';
+  document.getElementById('cfg-chutes-img-custom').value = cfg.chutes_img_custom || '';
   document.getElementById('cfg-temp').value = cfg.temperature ?? 0.8;
   document.getElementById('cfg-max-hist').value = cfg.max_history ?? 14;
   document.getElementById('cfg-sys').value = cfg.system_prompt || '';
@@ -1811,7 +1815,8 @@ function saveSettings() {
   const prevProvider = cfg.active_provider;
 
   cfg.active_provider = providerId;
-  cfg.chutes_img_model = document.getElementById('cfg-chutes-img-model').value || 'hunyuan-image-3';
+  cfg.chutes_img_model = document.getElementById('cfg-chutes-img-model').value || 'Hunyuan-Image-3';
+  cfg.chutes_img_custom = document.getElementById('cfg-chutes-img-custom').value.trim();
   cfg.temperature = parseFloat(document.getElementById('cfg-temp').value) || 0.8;
   cfg.max_history = parseInt(document.getElementById('cfg-max-hist').value, 10) || 14;
   cfg.system_prompt = document.getElementById('cfg-sys').value;
