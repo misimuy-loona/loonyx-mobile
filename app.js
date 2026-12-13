@@ -109,15 +109,17 @@ const DEFAULT_LORA_PROFILES = [
   }
 ];
 
+const CHUTES_FALLBACK_MODEL = 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE';
+
 const PROVIDERS = {
   chutes: {
     label: 'CHUTES API KEY (UNCENSORED)',
     placeholderKey: 'cpk_...',
     placeholderModel: 'ej: coder3101/gemma-4-31B-it-heretic-TEE',
-    defaultModel: 'coder3101/gemma-4-31B-it-heretic-TEE',
+    defaultModel: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE',
     models: [
-      { id: 'coder3101/gemma-4-31B-it-heretic-TEE', name: 'Gemma 4 31B Heretic (Abliterated)' },
       { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored (1M)' },
+      { id: 'coder3101/gemma-4-31B-it-heretic-TEE', name: 'Gemma 4 31B Heretic (Abliterated)' },
       { id: 'orcarouter/Qwen3.8-27B-Uncensored-TEE', name: 'Qwen 3.8 27B Uncensored (Abliterated)' },
       { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored (1M)' }
     ]
@@ -158,6 +160,7 @@ let economyMode = true;
 
 window.addEventListener('DOMContentLoaded', () => {
   migrateLegacyConfig();
+  sanitizeSavedModels();
   const cfg = getConfig();
   populateTopModelSelect(cfg.active_provider);
   economyMode = cfg.economy_mode !== false;
@@ -166,6 +169,25 @@ window.addEventListener('DOMContentLoaded', () => {
   initApp();
   initLoraStudio();
 });
+
+function sanitizeSavedModels() {
+  const cfg = getConfig();
+  let changed = false;
+  // Limpiar cualquier slug antiguo con typo en localStorage
+  if (cfg.profiles?.chutes?.model === 'coder3101/gemma-4-31b-it-heretic-TEE') {
+    cfg.profiles.chutes.model = 'coder3101/gemma-4-31B-it-heretic-TEE';
+    changed = true;
+  }
+  if (cfg.profiles?.chutes?.custom_model === 'coder3101/gemma-4-31b-it-heretic-TEE') {
+    cfg.profiles.chutes.custom_model = 'coder3101/gemma-4-31B-it-heretic-TEE';
+    changed = true;
+  }
+  if (cfg.profiles?.chutes?.model === 'orcarouter/Qwen3.8-27B-Uncensored') {
+    cfg.profiles.chutes.model = 'orcarouter/Qwen3.8-27B-Uncensored-TEE';
+    changed = true;
+  }
+  if (changed) saveConfigObj(cfg);
+}
 
 function migrateLegacyConfig() {
   if (localStorage.getItem(STORAGE_CFG)) return;
@@ -179,7 +201,7 @@ function migrateLegacyConfig() {
     migrated.economy_mode = old.economy_mode !== false;
     migrated.max_history = old.max_history || 14;
     migrated.profiles.chutes.api_key = (old.api_key || '').trim();
-    migrated.profiles.chutes.model = old.model || PROVIDERS.chutes.defaultModel;
+    migrated.profiles.chutes.model = PROVIDERS.chutes.defaultModel;
     migrated.profiles.chutes.custom_model = (old.custom_model || '').trim();
     localStorage.setItem(STORAGE_CFG, JSON.stringify(migrated));
   } catch {}
@@ -301,6 +323,8 @@ function populateTopModelSelect(providerId) {
     select.value = profile.model;
   } else {
     select.value = meta.defaultModel;
+    cfg.profiles[providerId].model = meta.defaultModel;
+    saveConfigObj(cfg);
   }
 }
 
@@ -436,7 +460,6 @@ async function maybeUpdateRollingMemoryForChat(chatId) {
 
   const total = chat.messages.length;
   const alreadySummarized = chat.summarizedCount || 0;
-  // Cada vez que queden más de maxHist mensajes fuera de la ventana, comprime un bloque de 6 mensajes viejos
   const overflow = total - maxHist;
   if (overflow >= alreadySummarized + 6) {
     const batch = chat.messages.slice(alreadySummarized, overflow);
@@ -1134,7 +1157,6 @@ async function executeChatCompletion(chat, lastUserText) {
       renderSidebar(updatedChats);
     }
     finishStream('READY');
-    // Actualizar memoria rodante anti-amnesia en segundo plano
     maybeUpdateRollingMemoryForChat(currentChatId);
   } catch (err) {
     updateStream('', `Error: ${err.message}`);
@@ -1333,7 +1355,7 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
         const parsed = JSON.parse(dataStr);
         const candidate = parsed?.candidates?.[0];
         if (candidate?.finishReason === 'PROHIBITED_CONTENT' || candidate?.finishReason === 'SAFETY') {
-          throw new Error(`Gemini bloqueó la salida (${candidate.finishReason}). Cambia el proveedor arriba a Chutes (Gemma 4 31B Heretic / DeepSeek V4.1) para escenas sin filtro.`);
+          throw new Error(`Gemini bloqueó la salida (${candidate.finishReason}). Cambia el proveedor arriba a Chutes (DeepSeek V4.1 / Gemma 4 31B) para escenas sin filtro.`);
         }
         const parts = candidate?.content?.parts || [];
         for (const p of parts) {
@@ -1359,7 +1381,7 @@ async function streamGeminiNative(cfg, profile, model, slice, eco, renderToChat 
   return { thinking: fullThinking, content: fullContent };
 }
 
-async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco, renderToChat = true) {
+async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco, renderToChat = true, isRetryFallback = false) {
   const apiMessages = [];
   if (cfg.system_prompt && cfg.system_prompt.trim()) {
     apiMessages.push({ role: 'system', content: cfg.system_prompt.trim() });
@@ -1398,6 +1420,10 @@ async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco,
 
   if (!res.ok) {
     const errTxt = await res.text();
+    // Si Chutes devuelve 404/503 en un nodo alternativo, reintenta automático con DeepSeek V4.1 Uncensored
+    if ((res.status === 404 || res.status === 503) && !isRetryFallback && endpoint.includes('chutes.ai') && model !== CHUTES_FALLBACK_MODEL) {
+      return await streamOpenAICompatible(cfg, profile, endpoint, CHUTES_FALLBACK_MODEL, slice, eco, renderToChat, true);
+    }
     if (res.status === 401) throw new Error('401 No autorizado: Revisa tu API Key (sin espacios).');
     if (res.status === 503 || res.status === 502) throw new Error('503 Cold start en Chutes: Reintenta en 10 segundos.');
     throw new Error(`HTTP ${res.status}: ${errTxt.slice(0, 180)}`);
@@ -1759,7 +1785,6 @@ async function compileFromStudio(targetMsgIdx = null, isNextSequence = false, ex
   const sess = getStudioSession();
   const pendingInput = document.getElementById('studio-chat-input').value.trim();
 
-  // Construir contexto completo desde la charla del Director + memoria anti-amnesia
   let discussionContext = '';
   if (typeof targetMsgIdx === 'number' && sess.messages[targetMsgIdx]) {
     const sliceCtx = sess.messages.slice(Math.max(0, targetMsgIdx - 3), targetMsgIdx + 1);
