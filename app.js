@@ -113,13 +113,13 @@ const PROVIDERS = {
   chutes: {
     label: 'CHUTES API KEY (UNCENSORED)',
     placeholderKey: 'cpk_...',
-    placeholderModel: 'ej: coder3101/gemma-4-31b-it-heretic-TEE',
-    defaultModel: 'coder3101/gemma-4-31b-it-heretic-TEE',
+    placeholderModel: 'ej: coder3101/gemma-4-31B-it-heretic-TEE',
+    defaultModel: 'coder3101/gemma-4-31B-it-heretic-TEE',
     models: [
-      { id: 'coder3101/gemma-4-31b-it-heretic-TEE', name: 'Gemma 4 31B Heretic (Smart / Uncensored)' },
+      { id: 'coder3101/gemma-4-31B-it-heretic-TEE', name: 'Gemma 4 31B Heretic (Abliterated)' },
       { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored (1M)' },
-      { id: 'orcarouter/Qwen3.8-27B-Uncensored', name: 'Qwen 3.8 27B Uncensored' },
-      { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored' }
+      { id: 'orcarouter/Qwen3.8-27B-Uncensored-TEE', name: 'Qwen 3.8 27B Uncensored (Abliterated)' },
+      { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored (1M)' }
     ]
   },
   gemini: {
