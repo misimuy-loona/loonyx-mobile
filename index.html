@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -174,7 +174,7 @@
 
       <label>PROVEEDOR DE IA ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
-        <option value="chutes">Chutes AI (Uncensored — Gemma 4 31B / DeepSeek / Qwen)</option>
+        <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma 4 31B / Qwen / GLM)</option>
         <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
         <option value="custom">Custom Endpoint (OpenAI Compatible)</option>
       </select>
@@ -187,8 +187,8 @@
       <label id="cfg-key-label">API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
       <input type="password" id="cfg-key" placeholder="cpk_...">
 
-      <label>MODELO PERSONALIZADO (OPCIONAL)</label>
-      <input type="text" id="cfg-custom-model" placeholder="ej: coder3101/gemma-4-31b-it-heretic-TEE">
+      <label>MODELO PERSONALIZADO (OPCIONAL, PEGA EL SLUG EXACTO DE CHUTES)</label>
+      <input type="text" id="cfg-custom-model" placeholder="ej: coder3101/gemma-4-31B-it-heretic-TEE">
 
       <div style="display:flex; gap:8px;">
         <div style="flex:1;">
@@ -337,6 +337,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=13"></script>
+  <script src="app.js?v=14"></script>
 </body>
 </html>
