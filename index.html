@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -83,7 +83,7 @@
         <div class="studio-card">
           <div class="studio-head">
             <h3>// DIRECTOR DE ARTE & CONTINUIDAD (2D / 3D CGI)</h3>
-            <span class="badge-clip">UNCENSORED // FORGE</span>
+            <span class="badge-clip">ILLUSTRIOUS-XL // FORGE</span>
           </div>
 
           <div style="display:flex; gap:8px;">
@@ -140,7 +140,7 @@
 
           <div class="code-block-wrap">
             <div class="code-bar">
-              <span>POSITIVE PROMPT</span>
+              <span>POSITIVE PROMPT (ILLUSTRIOUS-XL)</span>
               <button class="copy-btn" onclick="copyField('out-positive', this)">📋 COPIAR</button>
             </div>
             <textarea id="out-positive" rows="5" readonly></textarea>
@@ -296,7 +296,7 @@
       </div>
 
       <label>ESTADO ACTUAL EN MEMORIA (EDITABLE)</label>
-      <textarea id="memory-editor-text" rows="7" placeholder="Aún no hay resumen acumulado. Se genera automáticamente al avanzar la historia o al pulsar Actualizar ahora."></textarea>
+      <textarea id="memory-editor-text" rows="7" placeholder="Aún no hay resumen acumulado. Se genera automáticamente al avanzar la historia o al pulsar Sintetizar ahora."></textarea>
 
       <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px; flex-wrap:wrap;">
         <button class="btn-mini accent" onclick="forceRefreshMemory()">↻ Sintetizar memoria ahora</button>
@@ -337,6 +337,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=14"></script>
+  <script src="app.js?v=15"></script>
 </body>
 </html>
