@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=8">
+  <link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -177,12 +177,13 @@
       <div class="safety-box">
         <label style="color:#ff70b0;">🖼️ MODELO DE IMAGEN CHUTES (PARA CAJAS RP / STUDIO)</label>
         <select id="cfg-chutes-img-model">
-          <option value="hunyuan-image-3">Hunyuan Image 3 (Alta calidad / Composición)</option>
-          <option value="z-image-turbo">Z Image Turbo (Ultrarrápido)</option>
-          <option value="qwen-image">Qwen Image (Detalle y escenas)</option>
-          <option value="image-classic">Image Classic (Estándar)</option>
+          <option value="Hunyuan-Image-3">Hunyuan Image 3 (Hunyuan-Image-3)</option>
+          <option value="Z-Image-Turbo">Z Image Turbo (Z-Image-Turbo)</option>
+          <option value="Qwen-Image">Qwen Image (Qwen-Image)</option>
+          <option value="Image-Classic">Image Classic (Image-Classic)</option>
         </select>
-        <div style="font-size:11px; color:#8c96bd;">Usa tu misma API Key de Chutes (~$0.000625/seg, sin filtro).</div>
+        <input type="text" id="cfg-chutes-img-custom" placeholder="Slug exacto copiado de Chutes o URL https://...chutes.ai/generate">
+        <div style="font-size:11px; color:#8c96bd;">Si pegas el slug copiado de Chutes aquí arriba, sobrescribe el selector.</div>
       </div>
 
       <div style="display:flex; gap:8px;">
@@ -314,6 +315,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>
