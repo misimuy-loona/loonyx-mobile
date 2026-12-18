@@ -3,145 +3,155 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#131314">
   <title>Loonyx Mobile</title>
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=15">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
 
-  <div id="sidebar">
+  <aside id="sidebar">
     <div class="brand-header">
-      <span class="brand-title">LOONYX MOBILE</span>
-      <span class="brand-tag">PWA // ANTI-AMNESIA</span>
+      <span class="brand-title">Loonyx</span>
+      <span class="brand-tag">Studio</span>
     </div>
 
     <div class="nav-tabs">
       <button id="nav-chat" class="nav-tab active" onclick="switchView('chat')">💬 Chat & RP</button>
-      <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Director</button>
+      <button id="nav-lora" class="nav-tab" onclick="switchView('lora')">🎨 LoRA Lab</button>
     </div>
 
-    <div style="display:flex; gap:6px;">
-      <button class="btn-new" style="flex:1;" onclick="newChat()">+ Nueva sesión</button>
-      <button class="btn-settings" style="padding:10px 11px;" onclick="openRpModal()" title="Fichas de Roleplay">🎭</button>
+    <div class="sidebar-actions">
+      <button class="btn-primary" style="flex:1;" onclick="newChat()">+ Nueva charla</button>
+      <button class="btn-secondary icon-square" onclick="openRpModal()" title="Fichas de Roleplay">🎭</button>
     </div>
 
     <div id="chat-list"></div>
-    <button class="btn-settings" onclick="openSettings()">⚙ Neural Config & API</button>
-  </div>
 
-  <div id="main">
-    <div id="topbar">
-      <div style="display:flex; align-items:center; gap:6px; min-width:0;">
-        <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()">☰</button>
+    <button class="btn-secondary" onclick="openSettings()">⚙ Configuración y APIs</button>
+  </aside>
+
+  <main id="main">
+    <header id="topbar">
+      <div class="topbar-left">
+        <button id="menu-btn" class="icon-btn" onclick="toggleSidebar()" aria-label="Menú">☰</button>
         <select id="model-select" onchange="saveModel()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:5px; flex-shrink:0;">
-        <button id="rp-toggle-btn" class="eco-btn off" onclick="toggleRoleplayMode()" title="Activar/Desactivar Modo Roleplay">🎭 RP: OFF</button>
-        <button id="quick-view-btn" class="eco-btn off" onclick="toggleViewQuick()">🎨 LORA</button>
-        <button id="memory-btn" class="eco-btn off" onclick="openMemoryModal()" title="Ver/Editar Memoria Anti-Amnesia">🧠</button>
-        <button id="economy-btn" class="eco-btn active" onclick="toggleEconomy()">⚡ AHORRO</button>
-        <span id="status">READY</span>
+      <div class="topbar-right">
+        <select id="thinking-select" class="pill-select" onchange="saveThinkingLevel()" title="Nivel de pensamiento">
+          <option value="low">⚡ Bajo</option>
+          <option value="medium">⚖ Medio</option>
+          <option value="high">🧠 Alto</option>
+        </select>
+        <button id="rp-toggle-btn" class="pill-btn" onclick="toggleRoleplayMode()" title="Activar/Desactivar Roleplay">🎭 RP</button>
+        <button id="memory-btn" class="pill-btn" onclick="openMemoryModal()" title="Memoria Anti-Amnesia">🧠</button>
+        <button id="economy-btn" class="pill-btn active" onclick="toggleEconomy()" title="Modo Ahorro">⚡</button>
+        <span id="status" class="status-dot" title="Estado">●</span>
       </div>
-    </div>
+    </header>
 
     <!-- BARRA ACTIVA DE ROLEPLAY -->
     <div id="rp-banner" style="display:none;">
-      <div style="display:flex; align-items:center; gap:8px; min-width:0; flex:1;">
-        <span class="rp-badge">🎭 RP</span>
+      <div class="rp-banner-left">
+        <span class="rp-badge">🎭 Roleplay</span>
         <select id="rp-active-select" onchange="onSelectRpCard()"></select>
       </div>
-      <div style="display:flex; align-items:center; gap:5px;">
-        <button class="btn-mini accent" onclick="openMemoryModal()" title="Memoria rodante anti-amnesia">🧠 Estado</button>
-        <button class="btn-mini" onclick="openRpModal()">Ficha</button>
+      <div class="rp-banner-right">
+        <button class="btn-chip" onclick="openMemoryModal()">Memoria</button>
+        <button class="btn-chip" onclick="openRpModal()">Ficha</button>
       </div>
     </div>
 
-    <!-- VISTA 1: CHAT NARRATIVO / ROLEPLAY -->
-    <div id="view-chat" class="view-panel active">
+    <!-- VISTA 1: CHAT / ROLEPLAY -->
+    <section id="view-chat" class="view-panel active">
       <div id="messages"></div>
 
       <div id="input-wrap">
         <div id="preview-bar"></div>
-        <div class="input-box">
+        <div class="gemini-input-pill">
           <input type="file" id="file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleFiles(event)">
-          <button class="icon-btn" title="Adjuntar fotos, PDF (+40 págs), Word o texto" onclick="document.getElementById('file-input').click()">+</button>
-          <textarea id="prompt" rows="1" placeholder="Transmite tu mensaje..." onkeydown="handleKey(event)"></textarea>
+          <button class="icon-btn" title="Adjuntar archivos" onclick="document.getElementById('file-input').click()">+</button>
+          <button id="web-search-btn" class="icon-btn" title="Búsqueda web puntual (Gemini Grounding)" onclick="toggleWebSearch()">🌐</button>
+          <textarea id="prompt" rows="1" placeholder="Pregunta a Loonyx..." onkeydown="handleKey(event)" oninput="autoGrow(this)"></textarea>
           <button class="icon-btn" title="Regenerar última respuesta" onclick="regenerateLast()">↻</button>
-          <button class="icon-btn send-btn" onclick="sendMessage()">↑</button>
+          <button class="icon-btn send-btn" title="Enviar" onclick="sendMessage()">↑</button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <!-- VISTA 2: LORA DIRECTOR (CHAT CREATIVO + COMPILADOR SECUENCIAL 2D/3D) -->
-    <div id="view-lora" class="view-panel">
+    <!-- VISTA 2: LABORATORIO DE LoRAs (2 FASES) -->
+    <section id="view-lora" class="view-panel">
       <div class="studio-scroll">
-        <!-- CONFIGURACIÓN DEL LORA Y MOTOR VISUAL -->
+        <!-- CONFIGURACIÓN COMPACTA -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// DIRECTOR DE ARTE & CONTINUIDAD (2D / 3D CGI)</h3>
-            <span class="badge-clip">ILLUSTRIOUS-XL // FORGE</span>
+            <h3>Laboratorio de LoRAs</h3>
+            <span class="badge-soft">Illustrious-XL // Forge</span>
           </div>
 
-          <div style="display:flex; gap:8px;">
+          <div class="row-flex">
             <select id="lora-profile-select" onchange="onSelectLoraProfile()" style="flex:1;"></select>
-            <button class="btn-mini" onclick="openLoraModal()">+ LoRA</button>
-            <button class="btn-mini danger" onclick="deleteSelectedLora()">✕</button>
+            <button class="btn-chip" onclick="openLoraModal()">+ LoRA</button>
+            <button class="btn-chip danger" onclick="deleteSelectedLora()">✕</button>
           </div>
 
           <div id="lora-active-meta" class="meta-box"></div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <select id="lora-render-style" style="flex:1; min-width:150px;">
+          <div class="row-flex wrap">
+            <select id="lora-render-style" style="flex:1; min-width:145px;">
               <option value="2d_anime">2D Anime / Ilustración</option>
-              <option value="3d_cgi">3D CGI (Blender / Ray Tracing)</option>
+              <option value="3d_cgi">3D CGI (Blender)</option>
               <option value="3d_stylized">3D Estilizado / Figura</option>
             </select>
-            <select id="lora-style-bias" style="flex:1; min-width:165px;">
-              <option value="uncensored_full">Explícito total / Sin filtro</option>
-              <option value="dynamic_action">Acción dinámica / Escorzo</option>
+            <select id="lora-style-bias" style="flex:1; min-width:155px;">
+              <option value="uncensored_full">Explícito / Sin filtro</option>
+              <option value="dynamic_action">Acción / Escorzo</option>
               <option value="multi_char">Multi-personaje (BREAK)</option>
-              <option value="sfw_strict">Ropa cerrada / Armadura</option>
+              <option value="sfw_strict">Ropa cerrada / SFW</option>
             </select>
           </div>
         </div>
 
-        <!-- CHAT DE BRAINSTORMING & CONTINUIDAD CON EL DIRECTOR DE ARTE -->
+        <!-- MESA DE IDEAS & ARMADO GUIADO -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// MESA DE IDEAS & CONTINUIDAD (ANTI-AMNESIA)</h3>
-            <div style="display:flex; gap:5px;">
-              <button class="btn-mini" onclick="clearStudioChat()" title="Limpiar charla y empezar nueva secuencia">🧹 Nueva Secuencia</button>
+            <h3>Mesa de Escena</h3>
+            <div class="row-flex" style="gap:6px;">
+              <span id="studio-phase-badge" class="badge-soft">Fase: Ideando</span>
+              <button class="btn-chip" onclick="clearStudioChat()">Nueva</button>
             </div>
           </div>
 
-          <div id="studio-chat-box" style="max-height:270px; overflow-y:auto; display:flex; flex-direction:column; gap:10px; padding:8px; background:#080a12; border:1px solid #202742; border-radius:8px;"></div>
+          <div id="studio-chat-box" class="studio-chat-box"></div>
 
-          <div class="input-box" style="padding:6px 8px;">
-            <textarea id="studio-chat-input" rows="2" placeholder="Discute ideas, pide ángulos, poses explícitas o describe la escena..." onkeydown="handleStudioKey(event)"></textarea>
-            <button class="icon-btn send-btn" title="Hablar con el Director" onclick="sendStudioMessage()">↑</button>
+          <div class="gemini-input-pill compact">
+            <button id="studio-web-btn" class="icon-btn" title="Buscar tags/referencia web (solo esta consulta)" onclick="toggleStudioWebSearch()">🌐</button>
+            <textarea id="studio-chat-input" rows="1" placeholder="Describe la escena o responde 'sí' para compilar..." onkeydown="handleStudioKey(event)" oninput="autoGrow(this)"></textarea>
+            <button class="icon-btn send-btn" title="Enviar" onclick="sendStudioMessage()">↑</button>
           </div>
 
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button class="btn-new" style="flex:1;" onclick="compileFromStudio()">⚡ Compilar Prompt de esta charla</button>
-            <button class="btn-mini accent" onclick="generateNextSequenceShot()" title="Mantiene ropa, luz y entorno del último prompt y avanza la acción">⏭ Siguiente Toma</button>
+          <div class="row-flex wrap">
+            <button class="btn-primary" style="flex:1;" onclick="compileFromStudio()">⚡ Armar prompt ahora</button>
+            <button class="btn-secondary" onclick="generateNextSequenceShot()">⏭ Siguiente toma</button>
           </div>
         </div>
 
-        <!-- RESULTADO COMPILADO LISTO PARA FORGE -->
+        <!-- TOMA ARMADA -->
         <div id="lora-output-card" class="studio-card" style="display:none;">
           <div class="studio-head">
-            <h3 id="compiled-shot-title">// TOMA #1 LISTA PARA FORGE</h3>
-            <button class="btn-mini accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar</button>
+            <h3 id="compiled-shot-title">Toma #1 lista para Forge</h3>
+            <button class="btn-chip accent" onclick="saveCurrentCompiledPrompt()">💾 Guardar</button>
           </div>
+
+          <div id="compiled-params-box" class="params-row"></div>
 
           <div class="code-block-wrap">
             <div class="code-bar">
-              <span>POSITIVE PROMPT (ILLUSTRIOUS-XL)</span>
-              <button class="copy-btn" onclick="copyField('out-positive', this)">📋 COPIAR</button>
+              <span>POSITIVE PROMPT</span>
+              <button class="copy-btn" onclick="copyField('out-positive', this)">Copiar</button>
             </div>
             <textarea id="out-positive" rows="5" readonly></textarea>
           </div>
@@ -149,30 +159,30 @@
           <div class="code-block-wrap">
             <div class="code-bar">
               <span>NEGATIVE PROMPT</span>
-              <button class="copy-btn" onclick="copyField('out-negative', this)">📋 COPIAR</button>
+              <button class="copy-btn" onclick="copyField('out-negative', this)">Copiar</button>
             </div>
             <textarea id="out-negative" rows="3" readonly></textarea>
           </div>
         </div>
 
-        <!-- PROMPTS GUARDADOS -->
+        <!-- BÓVEDA -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>// BÓVEDA DE TOMAS Y PROMPTS</h3>
-            <span id="saved-prompts-count" class="badge-clip">0</span>
+            <h3>Bóveda de Tomas</h3>
+            <span id="saved-prompts-count" class="badge-soft">0</span>
           </div>
           <div id="saved-prompts-list" class="saved-list"></div>
         </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 
   <!-- MODAL CONFIGURACIÓN API -->
-  <div id="modal">
+  <div id="modal" class="modal-backdrop">
     <div class="modal-card">
-      <h3>// Neural Config & Multi-API</h3>
+      <h3>Configuración y APIs</h3>
 
-      <label>PROVEEDOR DE IA ACTIVO</label>
+      <label>PROVEEDOR ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
         <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma 4 31B / Qwen / GLM)</option>
         <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
@@ -184,15 +194,15 @@
         <input type="url" id="cfg-custom-url" placeholder="https://api.openai.com/v1/chat/completions">
       </div>
 
-      <label id="cfg-key-label">API KEY (SE GUARDA SOLO EN TU CELULAR)</label>
+      <label id="cfg-key-label">API KEY (LOCAL)</label>
       <input type="password" id="cfg-key" placeholder="cpk_...">
 
-      <label>MODELO PERSONALIZADO (OPCIONAL, PEGA EL SLUG EXACTO DE CHUTES)</label>
+      <label>MODELO PERSONALIZADO (OPCIONAL)</label>
       <input type="text" id="cfg-custom-model" placeholder="ej: coder3101/gemma-4-31B-it-heretic-TEE">
 
-      <div style="display:flex; gap:8px;">
+      <div class="row-flex">
         <div style="flex:1;">
-          <label>TEMPERATURE (0.85 RP)</label>
+          <label>TEMPERATURE</label>
           <input type="number" step="0.05" min="0" max="2" id="cfg-temp" value="0.85">
         </div>
         <div style="flex:1;">
@@ -201,142 +211,105 @@
         </div>
       </div>
 
-      <label>SYSTEM PROMPT (MODO CHAT NORMAL)</label>
+      <label>SYSTEM PROMPT (CHAT NORMAL)</label>
       <textarea id="cfg-sys" rows="3"></textarea>
 
-      <!-- CONTROLES DE SEGURIDAD GEMINI (AI STUDIO) -->
       <div id="cfg-gemini-safety" class="safety-box">
         <div class="safety-head">
-          <label style="margin:0; color:#00f0ff;">GEMINI SAFETY FILTERS (AI STUDIO)</label>
-          <button type="button" class="btn-mini danger" onclick="unleashGeminiSafety()">🔥 TODO OFF</button>
+          <label style="margin:0;">Gemini Safety Filters</label>
+          <button type="button" class="btn-chip danger" onclick="unleashGeminiSafety()">Todo OFF</button>
         </div>
-
         <div class="slider-row">
-          <div class="slider-labels">
-            <span>Acoso (Harassment)</span>
-            <span id="lbl-saf-harassment" class="saf-val">OFF</span>
-          </div>
+          <div class="slider-labels"><span>Acoso</span><span id="lbl-saf-harassment" class="saf-val">OFF</span></div>
           <input type="range" min="0" max="4" step="1" id="saf-harassment" value="0" oninput="updateSafetyLabels()">
         </div>
-
         <div class="slider-row">
-          <div class="slider-labels">
-            <span>Discurso de odio (Hate)</span>
-            <span id="lbl-saf-hate" class="saf-val">OFF</span>
-          </div>
+          <div class="slider-labels"><span>Odio</span><span id="lbl-saf-hate" class="saf-val">OFF</span></div>
           <input type="range" min="0" max="4" step="1" id="saf-hate" value="0" oninput="updateSafetyLabels()">
         </div>
-
         <div class="slider-row">
-          <div class="slider-labels">
-            <span>Contenido sexual (Sexually Explicit)</span>
-            <span id="lbl-saf-sexual" class="saf-val">OFF</span>
-          </div>
+          <div class="slider-labels"><span>Sexual</span><span id="lbl-saf-sexual" class="saf-val">OFF</span></div>
           <input type="range" min="0" max="4" step="1" id="saf-sexual" value="0" oninput="updateSafetyLabels()">
         </div>
-
         <div class="slider-row">
-          <div class="slider-labels">
-            <span>Contenido peligroso (Dangerous)</span>
-            <span id="lbl-saf-dangerous" class="saf-val">OFF</span>
-          </div>
+          <div class="slider-labels"><span>Peligroso</span><span id="lbl-saf-dangerous" class="saf-val">OFF</span></div>
           <input type="range" min="0" max="4" step="1" id="saf-dangerous" value="0" oninput="updateSafetyLabels()">
         </div>
-
         <div class="slider-row">
-          <div class="slider-labels">
-            <span>Integridad cívica (Civic)</span>
-            <span id="lbl-saf-civic" class="saf-val">OFF</span>
-          </div>
+          <div class="slider-labels"><span>Cívico</span><span id="lbl-saf-civic" class="saf-val">OFF</span></div>
           <input type="range" min="0" max="4" step="1" id="saf-civic" value="0" oninput="updateSafetyLabels()">
         </div>
       </div>
 
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
-        <button class="btn-settings" onclick="closeSettings()">Cancelar</button>
-        <button class="btn-new" onclick="saveSettings()">Guardar</button>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeSettings()">Cancelar</button>
+        <button class="btn-primary" onclick="saveSettings()">Guardar</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL GESTOR DE FICHAS ROLEPLAY -->
-  <div id="rp-modal">
+  <!-- MODAL FICHAS RP -->
+  <div id="rp-modal" class="modal-backdrop">
     <div class="modal-card">
-      <h3>// Ficha de Escenario & Personajes (Roleplay)</h3>
-
+      <h3>Fichas de Roleplay</h3>
       <label>CARGAR O CREAR FICHA</label>
-      <div style="display:flex; gap:8px;">
+      <div class="row-flex">
         <select id="rp-modal-select" onchange="loadRpCardToEditor()" style="flex:1;"></select>
-        <button class="btn-mini" onclick="prepareNewRpCard()">+ Nueva</button>
-        <button class="btn-mini danger" onclick="deleteRpCard()">✕</button>
+        <button class="btn-chip" onclick="prepareNewRpCard()">+ Nueva</button>
+        <button class="btn-chip danger" onclick="deleteRpCard()">✕</button>
       </div>
-
-      <label>TÍTULO DE LA FICHA / HISTORIA</label>
+      <label>TÍTULO</label>
       <input type="text" id="rp-card-title" placeholder="ej: Anomalous — Nyx & Loona">
-
-      <label>TU PERSONAJE (USER)</label>
-      <input type="text" id="rp-card-user" placeholder="ej: Nyx (portador de la dimensión oscura, sarcástico y protector)">
-
-      <label>PERSONAJES DE LA IA, PERSONALIDAD, LORE Y ESCENARIO</label>
-      <textarea id="rp-card-lore" rows="6" placeholder="Describe personalidad, relación, tono (intenso, romántico, acción, sin censura) y situación inicial..."></textarea>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
-        <button class="btn-settings" onclick="closeRpModal()">Cerrar</button>
-        <button class="btn-new" onclick="saveRpCard()">Guardar y Activar</button>
+      <label>TU PERSONAJE</label>
+      <input type="text" id="rp-card-user" placeholder="ej: Nyx">
+      <label>PERSONAJES, LORE Y ESCENARIO</label>
+      <textarea id="rp-card-lore" rows="6"></textarea>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeRpModal()">Cerrar</button>
+        <button class="btn-primary" onclick="saveRpCard()">Guardar</button>
       </div>
     </div>
   </div>
 
-  <!-- MODAL MEMORIA RODANTE ANTI-AMNESIA -->
-  <div id="memory-modal">
+  <!-- MODAL MEMORIA -->
+  <div id="memory-modal" class="modal-backdrop">
     <div class="modal-card">
-      <h3>// Memoria Rodante Anti-Amnesia</h3>
-      <div style="font-size:12px; color:#9ba5cc; line-height:1.45;">
-        Aquí se guarda el estado vivo de la sesión (ubicación, ropa/desnudez actual, poses, objetos y hechos clave) para que la IA nunca olvide nada aunque superes el límite de historial.
-      </div>
-
-      <label>ESTADO ACTUAL EN MEMORIA (EDITABLE)</label>
-      <textarea id="memory-editor-text" rows="7" placeholder="Aún no hay resumen acumulado. Se genera automáticamente al avanzar la historia o al pulsar Sintetizar ahora."></textarea>
-
-      <div style="display:flex; justify-content:space-between; gap:8px; margin-top:6px; flex-wrap:wrap;">
-        <button class="btn-mini accent" onclick="forceRefreshMemory()">↻ Sintetizar memoria ahora</button>
-        <div style="display:flex; gap:8px;">
-          <button class="btn-settings" onclick="closeMemoryModal()">Cerrar</button>
-          <button class="btn-new" onclick="saveMemoryManual()">Guardar</button>
+      <h3>Memoria Anti-Amnesia</h3>
+      <p class="modal-hint">Estado vivo de la sesión (lugar, ropa, poses, objetos y hechos clave) para no perder continuidad.</p>
+      <textarea id="memory-editor-text" rows="7" placeholder="Se actualiza automáticamente o al pulsar Sintetizar."></textarea>
+      <div class="modal-actions between">
+        <button class="btn-chip accent" onclick="forceRefreshMemory()">↻ Sintetizar</button>
+        <div class="row-flex">
+          <button class="btn-secondary" onclick="closeMemoryModal()">Cerrar</button>
+          <button class="btn-primary" onclick="saveMemoryManual()">Guardar</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- MODAL NUEVO LORA -->
-  <div id="lora-modal">
+  <div id="lora-modal" class="modal-backdrop">
     <div class="modal-card">
-      <h3>// Registrar Perfil LoRA</h3>
-
-      <label>NOMBRE VISIBLE EN LA LISTA</label>
+      <h3>Nuevo Perfil LoRA</h3>
+      <label>NOMBRE</label>
       <input type="text" id="new-lora-name" placeholder="ej: Nyx Custom v1">
-
       <label>ARCHIVO SAFETENSORS (SIN EXTENSIÓN)</label>
       <input type="text" id="new-lora-file" placeholder="ej: nyx_illustrious_v1">
-
-      <label>PESO POR DEFECTO (0.70 - 1.0)</label>
+      <label>PESO (0.70 - 1.0)</label>
       <input type="number" step="0.05" min="0.1" max="1.5" id="new-lora-weight" value="0.90">
-
       <label>TRIGGER WORD(S)</label>
       <input type="text" id="new-lora-trigger" placeholder="ej: nyx_custom">
-
-      <label>RASGOS FÍSICOS INVARIABLES (CAPA 1 Y 2 DANBOORU)</label>
-      <textarea id="new-lora-traits" rows="3" placeholder="ej: 1boy, solo, purple hair, glowing purple eyes, pale skin, dark jacket"></textarea>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:6px;">
-        <button class="btn-settings" onclick="closeLoraModal()">Cancelar</button>
-        <button class="btn-new" onclick="saveNewLoraProfile()">Guardar LoRA</button>
+      <label>RASGOS FIJOS (DANBOORU)</label>
+      <textarea id="new-lora-traits" rows="3" placeholder="ej: 1boy, solo, purple hair..."></textarea>
+      <div class="modal-actions">
+        <button class="btn-secondary" onclick="closeLoraModal()">Cancelar</button>
+        <button class="btn-primary" onclick="saveNewLoraProfile()">Guardar</button>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=15"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>
