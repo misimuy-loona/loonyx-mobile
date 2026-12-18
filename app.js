@@ -614,7 +614,7 @@ function renderMessages(msgs) {
   const box = document.getElementById('messages');
   box.innerHTML = '';
   if (!msgs || msgs.length === 0) {
-    box.innerHTML = `<div class="empty-hero" id="hero-banner"><h1>Hola, Angel</h1><p>Chat, Roleplay anti-amnesia y LoRA Lab en un solo lugar.</p></div>`;
+    box.innerHTML = `<div class="empty-hero" id="hero-banner"><h1>Hola, Leoinck</h1><p>Chat, Roleplay anti-amnesia y LoRA Lab en un solo lugar.</p></div>`;
     return;
   }
   msgs.forEach((m, idx) => appendMessageDOM(m.role, m.content, m.thinking, m.images || [], idx));
