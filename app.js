@@ -4,10 +4,9 @@ const STORAGE_CHATS = 'loonyx_mobile_chats_v1';
 const STORAGE_LORAS = 'loonyx_mobile_loras_v1';
 const STORAGE_SAVED_PROMPTS = 'loonyx_mobile_prompts_v1';
 const STORAGE_RP_CARDS = 'loonyx_mobile_rp_v1';
-const STORAGE_STUDIO_SESSION = 'loonyx_mobile_studio_session_v1';
+const STORAGE_STUDIO_CHATS = 'loonyx_mobile_studio_chats_v1';
+const LEGACY_STUDIO_SESSION = 'loonyx_mobile_studio_session_v1';
 
-const CHUNK_SIZE = 2800;
-const CHUNK_OVERLAP = 350;
 const DIRECT_SEND_LIMIT = 28000;
 
 const DEFAULT_SYSTEM_PROMPT =
@@ -29,7 +28,7 @@ const STUDIO_DIRECTOR_SYSTEM_PROMPT = `Eres un Director de Arte y Experto en Sta
 === REGLA CRÍTICA (ILLUSTRIOUS-XL, NO PONY V6) ===
 - PROHIBIDO: score_9, score_8_up, score_7_up, source_anime, source_pony, source_furry, rating_explicit.
 - Usa solo sintaxis nativa de Danbooru/e621 con calidad al final ("masterpiece, best quality, newest, absurdres").
-- Si el usuario adjunta una imagen de referencia, analiza con precisión la pose, ángulo de cámara, iluminación, expresión, vestimenta o anatomía explícita usando vocabulario técnico de Danbooru/e621, sin omitir ni suavizar detalles.
+- Si el usuario adjunta una imagen o PDF/documento de referencia, analiza con precisión la pose, ángulo de cámara, iluminación, expresión, vestimenta o anatomía explícita usando vocabulario técnico de Danbooru/e621, sin omitir ni suavizar detalles.
 
 === FLUJO DE MESA DE ESCENA (FASE IDEANDO) ===
 1. Analiza brevemente la idea del usuario y opina con ojo de director: qué cámara/ángulo, luz, expresión o pose haría que la escena se vea mucho mejor.
@@ -105,29 +104,33 @@ const DEFAULT_LORA_PROFILES = [
   }
 ];
 
-const CHUTES_FALLBACK_MODEL = 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE';
+const CHUTES_FALLBACK_MODEL = 'dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE';
 
 const PROVIDERS = {
   chutes: {
     label: 'CHUTES API KEY (UNCENSORED)',
     placeholderKey: 'cpk_...',
-    placeholderModel: 'ej: coder3101/gemma-4-31B-it-heretic-TEE',
-    defaultModel: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE',
+    placeholderModel: 'ej: dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE',
+    defaultModel: 'dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE',
     models: [
-      { id: 'dealignai/DeepSeek-V4.1-Flash-1017-UNCENSORED-TEE', name: 'DeepSeek V4.1 Uncensored' },
+      { id: 'dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE', name: 'DeepSeek V4.1 1214 Uncensored' },
+      { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored' },
       { id: 'coder3101/gemma-4-31B-it-heretic-TEE', name: 'Gemma 4 31B Heretic' },
-      { id: 'orcarouter/Qwen3.8-27B-Uncensored-TEE', name: 'Qwen 3.8 27B Uncensored' },
-      { id: 'dealignai/GLM-5.3-Flash-UNCENSORED-TEE', name: 'GLM 5.3 Flash Uncensored' }
+      { id: 'orcarouter/Qwen3.8-27B-Uncensored-TEE', name: 'Qwen 3.8 27B Uncensored' }
     ]
   },
   gemini: {
     label: 'GOOGLE AI STUDIO API KEY',
     placeholderKey: 'AIzaSy...',
-    placeholderModel: 'ej: gemini-3.8-flash o gemini-4-hydrogen',
-    defaultModel: 'gemini-3.8-flash',
+    placeholderModel: 'ej: gemini-helium o gemini-4-hydrogen',
+    defaultModel: 'gemini-helium',
     models: [
-      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
+      { id: 'gemini-helium', name: 'Gemini Helium' },
       { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' },
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+      { id: 'gemini-4-argon', name: 'Gemini 4 Argon' },
+      { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
       { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' }
     ]
   },
@@ -146,10 +149,12 @@ if (window.pdfjsLib) {
 }
 
 let currentChatId = null;
+let currentStudioSessionId = null;
 let currentView = 'chat';
 let pendingImages = [];
-let pendingStudioImages = [];
 let pendingTextFiles = [];
+let pendingStudioImages = [];
+let pendingStudioTextFiles = [];
 let isGenerating = false;
 let economyMode = true;
 let webSearchEnabled = false;
@@ -272,8 +277,25 @@ function switchView(viewName) {
   document.getElementById('view-lora').classList.toggle('active', viewName === 'lora');
   document.getElementById('nav-chat').classList.toggle('active', viewName === 'chat');
   document.getElementById('nav-lora').classList.toggle('active', viewName === 'lora');
+
+  const newBtn = document.getElementById('sidebar-new-btn');
+  const rpBtn = document.getElementById('sidebar-rp-btn');
+  if (newBtn) newBtn.textContent = viewName === 'lora' ? '+ Nueva sesión LoRA' : '+ Nueva charla';
+  if (rpBtn) rpBtn.style.display = viewName === 'lora' ? 'none' : 'inline-flex';
+
+  renderActiveSidebar();
   updateMemoryBadgeIndicator();
   toggleSidebar(false);
+}
+
+function createNewItemForActiveView() {
+  if (currentView === 'lora') newStudioSession();
+  else newChat();
+}
+
+function renderActiveSidebar() {
+  if (currentView === 'lora') renderStudioSidebar(getAllStudioSessions());
+  else renderSidebar(getAllChats());
 }
 
 function populateTopModelSelect(providerId) {
@@ -357,6 +379,7 @@ function saveMemoryManual() {
     if (chat) { chat.rollingMemory = val; saveAllChats(chats); }
   }
   updateMemoryBadgeIndicator();
+  renderActiveSidebar();
   closeMemoryModal();
 }
 
@@ -398,6 +421,7 @@ async function maybeUpdateRollingMemoryForChat(chatId) {
       target.summarizedCount = overflow;
       saveAllChats(fresh);
       updateMemoryBadgeIndicator();
+      renderActiveSidebar();
     }
   }
 }
@@ -426,6 +450,7 @@ async function forceRefreshMemory() {
       }
     }
     updateMemoryBadgeIndicator();
+    renderActiveSidebar();
     finishStream('READY');
   } catch {
     finishStream('ERR');
@@ -541,7 +566,7 @@ function deleteRpCard() {
   loadRpCardToEditor();
 }
 
-// === CHATS ===
+// === CHATS NORMAL / RP ===
 function getAllChats() {
   try {
     return JSON.parse(localStorage.getItem(STORAGE_CHATS) || '[]').sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
@@ -580,25 +605,22 @@ function renderSidebar(chats) {
 
 function newChat() {
   if (isGenerating) return;
-  switchView('chat');
   const chats = getAllChats();
   const chat = createChatObj();
   chats.unshift(chat);
   saveAllChats(chats);
   currentChatId = chat.id;
-  renderSidebar(chats);
+  switchView('chat');
   renderMessages([]);
   updateMemoryBadgeIndicator();
 }
 
 function openChat(id) {
   if (isGenerating) return;
-  switchView('chat');
   currentChatId = id;
-  const chats = getAllChats();
-  const found = chats.find(c => c.id === id);
+  const found = getAllChats().find(c => c.id === id);
+  switchView('chat');
   renderMessages(found ? found.messages : []);
-  renderSidebar(chats);
   updateMemoryBadgeIndicator();
 }
 
@@ -610,14 +632,16 @@ function deleteChat(id) {
 }
 
 function formatRoleplayHtml(escapedText) {
-  return escapedText.replace(/\*([^*]+)\*/g, '<em>*$1*</em>');
+  return escapedText
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>*$2*</em>');
 }
 
 function renderMessages(msgs) {
   const box = document.getElementById('messages');
   box.innerHTML = '';
   if (!msgs || msgs.length === 0) {
-    box.innerHTML = `<div class="empty-hero" id="hero-banner"><h1>Hola, Leoinck</h1><p>Chat, Roleplay anti-amnesia y LoRA Lab en un solo lugar.</p></div>`;
+    box.innerHTML = `<div class="empty-hero" id="hero-banner"><h1>Hola, Leoinck</h1><p>Chat, Roleplay anti-amnesia y LoRA Lab con historiales separados.</p></div>`;
     return;
   }
   msgs.forEach((m, idx) => appendMessageDOM(m.role, m.content, m.thinking, m.images || [], idx));
@@ -651,7 +675,7 @@ function sendChatTurnToDirector(msgIdx) {
   input.focus();
 }
 
-// === ARCHIVOS ===
+// === ARCHIVOS (COMPARTIDO CHAT + LORA LAB) ===
 function compressImage(file, maxSide = 1280, quality = 0.82) {
   return new Promise(resolve => {
     const reader = new FileReader();
@@ -777,7 +801,7 @@ async function executeChatCompletion(chat) {
       target.updated = new Date().toISOString();
       saveAllChats(updated);
       renderMessages(target.messages);
-      renderSidebar(updated);
+      renderActiveSidebar();
     }
     if (webSearchEnabled) toggleWebSearch();
     finishStream('READY');
@@ -812,7 +836,7 @@ async function sendMessage() {
   chat.messages.push({ role: 'user', content: (text + docsTxt).trim(), images: imgs });
   chat.updated = new Date().toISOString();
   saveAllChats(chats);
-  renderSidebar(chats);
+  renderActiveSidebar();
   appendMessageDOM('user', text || 'Adjunto', '', imgs);
   await executeChatCompletion(chat);
 }
@@ -913,7 +937,15 @@ async function streamOpenAICompatible(cfg, profile, endpoint, model, slice, eco,
     if ((res.status === 404 || res.status === 503) && !isRetry && endpoint.includes('chutes.ai') && model !== CHUTES_FALLBACK_MODEL) {
       return streamOpenAICompatible(cfg, profile, endpoint, CHUTES_FALLBACK_MODEL, slice, eco, renderToChat, true);
     }
-    throw new Error(`HTTP ${res.status}`);
+    const errBody = await res.text().catch(() => '');
+    let msg = `HTTP ${res.status}`;
+    try {
+      const parsed = JSON.parse(errBody);
+      msg += `: ${parsed?.error?.message || parsed?.detail || errBody.slice(0, 180)}`;
+    } catch {
+      if (errBody) msg += `: ${errBody.slice(0, 180)}`;
+    }
+    throw new Error(msg);
   }
 
   const reader = res.body.getReader();
@@ -952,15 +984,136 @@ function updateStream(thinking, content) {
 
 function finishStream(st) { isGenerating = false; setStatus(st); }
 
-// === LORA LAB (2 FASES: IDEANDO -> COMPILACIÓN AUTOMÁTICA) ===
-function getStudioSession() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_STUDIO_SESSION) || 'null');
-    if (saved && Array.isArray(saved.messages)) return saved;
-  } catch {}
-  return { messages: [], rollingMemory: '', summarizedCount: 0, shotCounter: 0, lastPositive: '', lastNegative: '', lastParams: null, phase: 'ideando' };
+// === LORA LAB: HISTORIAL PROPIO DE SESIONES ===
+function createStudioSessionObj() {
+  return {
+    id: 'st_' + Math.random().toString(36).substring(2, 10),
+    title: 'Nueva escena',
+    updated: new Date().toISOString(),
+    messages: [],
+    rollingMemory: '',
+    summarizedCount: 0,
+    shotCounter: 0,
+    lastPositive: '',
+    lastNegative: '',
+    lastParams: null,
+    phase: 'ideando'
+  };
 }
-function saveStudioSession(sess) { localStorage.setItem(STORAGE_STUDIO_SESSION, JSON.stringify(sess)); }
+
+function getAllStudioSessions() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_STUDIO_CHATS) || 'null');
+    if (Array.isArray(saved) && saved.length > 0) {
+      return saved.sort((a, b) => (b.updated || '').localeCompare(a.updated || ''));
+    }
+  } catch {}
+
+  // Migrar sesión antigua si existe
+  try {
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_STUDIO_SESSION) || 'null');
+    if (legacy && Array.isArray(legacy.messages) && legacy.messages.length > 0) {
+      const migrated = {
+        ...createStudioSessionObj(),
+        ...legacy,
+        title: (legacy.messages.find(m => m.role === 'user')?.content || 'Escena migrada').slice(0, 28)
+      };
+      localStorage.setItem(STORAGE_STUDIO_CHATS, JSON.stringify([migrated]));
+      return [migrated];
+    }
+  } catch {}
+
+  const fresh = [createStudioSessionObj()];
+  localStorage.setItem(STORAGE_STUDIO_CHATS, JSON.stringify(fresh));
+  return fresh;
+}
+
+function saveAllStudioSessions(list) {
+  localStorage.setItem(STORAGE_STUDIO_CHATS, JSON.stringify(list));
+}
+
+function getStudioSession() {
+  const list = getAllStudioSessions();
+  let found = list.find(s => s.id === currentStudioSessionId);
+  if (!found) {
+    found = list[0];
+    currentStudioSessionId = found.id;
+  }
+  return found;
+}
+
+function saveStudioSession(sess) {
+  sess.updated = new Date().toISOString();
+  const list = getAllStudioSessions();
+  const idx = list.findIndex(s => s.id === sess.id);
+  if (idx >= 0) list[idx] = sess;
+  else list.unshift(sess);
+  saveAllStudioSessions(list);
+}
+
+function renderStudioSidebar(sessions) {
+  const list = document.getElementById('chat-list');
+  list.innerHTML = '';
+  sessions.forEach(s => {
+    const div = document.createElement('div');
+    div.className = 'chat-item' + (s.id === currentStudioSessionId ? ' active' : '');
+    const memTag = (s.rollingMemory && s.rollingMemory.trim()) ? '🧠 ' : '🎨 ';
+    div.innerHTML = `<span class="chat-title" onclick="openStudioSession('${s.id}')">${memTag}${escapeHtml(s.title)}</span><button class="del-btn" onclick="deleteStudioSession('${s.id}')">✕</button>`;
+    list.appendChild(div);
+  });
+}
+
+function newStudioSession() {
+  if (isGenerating) return;
+  const list = getAllStudioSessions();
+  const sess = createStudioSessionObj();
+  list.unshift(sess);
+  saveAllStudioSessions(list);
+  currentStudioSessionId = sess.id;
+  clearStudioAttachments();
+  loadCurrentStudioSessionUI();
+  if (currentView === 'lora') renderStudioSidebar(list);
+  else switchView('lora');
+}
+
+function openStudioSession(id) {
+  if (isGenerating) return;
+  currentStudioSessionId = id;
+  clearStudioAttachments();
+  loadCurrentStudioSessionUI();
+  if (currentView === 'lora') renderStudioSidebar(getAllStudioSessions());
+  else switchView('lora');
+  toggleSidebar(false);
+}
+
+function deleteStudioSession(id) {
+  if (isGenerating) return;
+  const remaining = getAllStudioSessions().filter(s => s.id !== id);
+  if (remaining.length === 0) {
+    const fresh = createStudioSessionObj();
+    saveAllStudioSessions([fresh]);
+    currentStudioSessionId = fresh.id;
+  } else {
+    saveAllStudioSessions(remaining);
+    if (currentStudioSessionId === id) currentStudioSessionId = remaining[0].id;
+  }
+  loadCurrentStudioSessionUI();
+  renderActiveSidebar();
+}
+
+function loadCurrentStudioSessionUI() {
+  const sess = getStudioSession();
+  const titleEl = document.getElementById('studio-session-title');
+  if (titleEl) titleEl.textContent = sess.title || 'Mesa de Escena';
+  updateStudioPhaseBadge(sess.phase || 'ideando');
+  renderStudioChat();
+  if (sess.lastPositive) {
+    renderCompiledOutput(sess.shotCounter || 1, sess.lastPositive, sess.lastNegative || '', sess.lastParams);
+  } else {
+    document.getElementById('lora-output-card').style.display = 'none';
+  }
+  updateMemoryBadgeIndicator();
+}
 
 function updateStudioPhaseBadge(phase) {
   const el = document.getElementById('studio-phase-badge');
@@ -968,24 +1121,24 @@ function updateStudioPhaseBadge(phase) {
   el.textContent = phase === 'compilado' ? 'Fase: Toma armada' : 'Fase: Ideando';
 }
 
-function clearStudioChat() {
-  if (isGenerating) return;
-  saveStudioSession({ messages: [], rollingMemory: '', summarizedCount: 0, shotCounter: 0, lastPositive: '', lastNegative: '', lastParams: null, phase: 'ideando' });
-  clearStudioAttachments();
-  document.getElementById('lora-output-card').style.display = 'none';
-  renderStudioChat();
-  updateStudioPhaseBadge('ideando');
-  updateMemoryBadgeIndicator();
-}
-
+// === ARCHIVOS DEL LORA LAB (IMÁGENES + PDF/DOCS) ===
 async function handleStudioFiles(e) {
   const files = Array.from(e.target.files || []);
   for (const file of files) {
-    if (!file.type.startsWith('image/')) continue;
+    const lower = file.name.toLowerCase();
     try {
-      pendingStudioImages.push(await compressImage(file));
+      if (file.type.startsWith('image/')) {
+        pendingStudioImages.push(await compressImage(file));
+      } else if (lower.endsWith('.pdf')) {
+        pendingStudioTextFiles.push({ name: file.name, content: await extractPdfText(file) });
+      } else if (lower.endsWith('.docx')) {
+        pendingStudioTextFiles.push({ name: file.name, content: await extractDocxText(file) });
+      } else {
+        const text = await file.text();
+        pendingStudioTextFiles.push({ name: file.name, content: text });
+      }
     } catch (err) {
-      alert('Error cargando imagen: ' + err.message);
+      alert('Error cargando ' + file.name + ': ' + err.message);
     }
   }
   e.target.value = '';
@@ -997,22 +1150,32 @@ function removePendingStudioImage(i) {
   renderStudioPreviewBar();
 }
 
+function removePendingStudioText(i) {
+  pendingStudioTextFiles.splice(i, 1);
+  renderStudioPreviewBar();
+}
+
 function renderStudioPreviewBar() {
   const bar = document.getElementById('studio-preview-bar');
   if (!bar) return;
-  if (!pendingStudioImages.length) {
+  if (!pendingStudioImages.length && !pendingStudioTextFiles.length) {
     bar.style.display = 'none';
     bar.innerHTML = '';
     return;
   }
   bar.style.display = 'flex';
-  bar.innerHTML = pendingStudioImages
+  let html = pendingStudioImages
     .map((s, i) => `<div class="preview-chip"><img src="${s}"><button class="chip-del" onclick="removePendingStudioImage(${i})">✕</button></div>`)
     .join('');
+  html += pendingStudioTextFiles
+    .map((f, i) => `<div class="file-chip"><span>📄 ${escapeHtml(f.name)}</span><button class="chip-del" onclick="removePendingStudioText(${i})">✕</button></div>`)
+    .join('');
+  bar.innerHTML = html;
 }
 
 function clearStudioAttachments() {
   pendingStudioImages = [];
+  pendingStudioTextFiles = [];
   renderStudioPreviewBar();
 }
 
@@ -1022,7 +1185,7 @@ function renderStudioChat() {
   const sess = getStudioSession();
   box.innerHTML = '';
   if (!sess.messages.length) {
-    box.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:6px;">Cuéntame tu idea o sube una imagen de referencia. Opinaré sobre cámara, luz y pose, y cuando me digas <strong>"sí"</strong> o <strong>"ármalo"</strong> compilo el prompt para Forge.</div>`;
+    box.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:6px;">Cuéntame tu idea o sube una imagen/PDF de referencia. Opinaré sobre cámara, luz y pose, y cuando me digas <strong>"sí"</strong> o <strong>"ármalo"</strong> compilo el prompt para Forge.</div>`;
     return;
   }
   sess.messages.forEach(m => {
@@ -1049,11 +1212,10 @@ async function sendStudioMessage() {
   if (isGenerating) return;
   const input = document.getElementById('studio-chat-input');
   const text = input.value.trim();
-  if (!text && !pendingStudioImages.length) return;
+  if (!text && !pendingStudioImages.length && !pendingStudioTextFiles.length) return;
 
   const sess = getStudioSession();
-  // Si el usuario confirma tras la pregunta del Director, compila automáticamente
-  if (sess.messages.length > 0 && !pendingStudioImages.length && isConfirmationReply(text)) {
+  if (sess.messages.length > 0 && !pendingStudioImages.length && !pendingStudioTextFiles.length && isConfirmationReply(text)) {
     input.value = '';
     input.style.height = 'auto';
     await compileFromStudio();
@@ -1066,15 +1228,23 @@ async function sendStudioMessage() {
   if (!profile?.api_key && providerId !== 'custom') return openSettings();
 
   const imgs = [...pendingStudioImages];
+  const docsTxt = pendingStudioTextFiles.map(f => `\n\n--- ${f.name} ---\n${(f.content || '').slice(0, DIRECT_SEND_LIMIT)}`).join('');
   input.value = '';
   input.style.height = 'auto';
   clearStudioAttachments();
 
-  sess.messages.push({ role: 'user', content: text || 'Analiza esta imagen de referencia.', images: imgs });
+  if (sess.messages.length === 0) {
+    sess.title = (text || pendingStudioTextFiles[0]?.name || 'Escena con ref').slice(0, 28);
+    const titleEl = document.getElementById('studio-session-title');
+    if (titleEl) titleEl.textContent = sess.title;
+  }
+
+  sess.messages.push({ role: 'user', content: (text + docsTxt).trim() || 'Analiza esta referencia.', images: imgs });
   sess.phase = 'ideando';
   saveStudioSession(sess);
   updateStudioPhaseBadge('ideando');
   renderStudioChat();
+  renderActiveSidebar();
 
   isGenerating = true;
   setStatus('BUSY');
@@ -1121,12 +1291,11 @@ function getSavedPrompts() { try { return JSON.parse(localStorage.getItem(STORAG
 function savePromptsList(list) { localStorage.setItem(STORAGE_SAVED_PROMPTS, JSON.stringify(list)); }
 
 function initLoraStudio() {
+  const sessions = getAllStudioSessions();
+  currentStudioSessionId = sessions[0]?.id;
   renderLoraProfilesSelect();
   renderSavedPrompts();
-  renderStudioChat();
-  const sess = getStudioSession();
-  updateStudioPhaseBadge(sess.phase || 'ideando');
-  if (sess.lastPositive) renderCompiledOutput(sess.shotCounter || 1, sess.lastPositive, sess.lastNegative || '', sess.lastParams);
+  loadCurrentStudioSessionUI();
 }
 
 function renderCompiledOutput(num, pos, neg, params) {
@@ -1220,7 +1389,6 @@ async function compileFromStudio(isNextSequence = false) {
     .flatMap(m => m.images)
     .slice(-2);
 
-  // Sube el pensamiento automáticamente a alto solo al compilar
   const studioCfg = { ...cfg, temperature: 0.3, thinking_level: 'high', system_prompt: LORA_COMPILER_SYSTEM_PROMPT };
   const model = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
   const slice = [{ role: 'user', content: userDirective, images: refImages }];
@@ -1286,7 +1454,7 @@ function saveCurrentCompiledPrompt() {
   const list = getSavedPrompts();
   list.unshift({
     id: 'prm_' + Math.random().toString(36).substring(2, 8),
-    title: `Toma #${sess.shotCounter || 1}`,
+    title: `${sess.title || 'Escena'} — Toma #${sess.shotCounter || 1}`,
     positive: pos,
     negative: document.getElementById('out-negative').value.trim(),
     params: sess.lastParams
