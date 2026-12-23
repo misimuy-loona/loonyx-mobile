@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -127,9 +127,13 @@
 
           <div id="studio-chat-box" class="studio-chat-box"></div>
 
+          <div id="studio-preview-bar" style="display:none; flex-wrap:wrap; gap:8px;"></div>
+
           <div class="gemini-input-pill compact">
+            <input type="file" id="studio-file-input" multiple accept="image/*" style="display:none" onchange="handleStudioFiles(event)">
+            <button class="icon-btn" title="Adjuntar imagen de referencia" onclick="document.getElementById('studio-file-input').click()">+</button>
             <button id="studio-web-btn" class="icon-btn" title="Buscar tags/referencia web (solo esta consulta)" onclick="toggleStudioWebSearch()">🌐</button>
-            <textarea id="studio-chat-input" rows="1" placeholder="Describe la escena o responde 'sí' para compilar..." onkeydown="handleStudioKey(event)" oninput="autoGrow(this)"></textarea>
+            <textarea id="studio-chat-input" rows="1" placeholder="Describe la escena, sube una ref o responde 'sí' para compilar..." onkeydown="handleStudioKey(event)" oninput="autoGrow(this)"></textarea>
             <button class="icon-btn send-btn" title="Enviar" onclick="sendStudioMessage()">↑</button>
           </div>
 
@@ -310,6 +314,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
 </body>
 </html>
