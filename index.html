@@ -8,7 +8,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.png">
   <link rel="apple-touch-icon" href="icon.png">
-  <link rel="stylesheet" href="style.css?v=17">
+  <link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
   <div id="sidebar-backdrop" onclick="toggleSidebar(false)"></div>
@@ -25,8 +25,8 @@
     </div>
 
     <div class="sidebar-actions">
-      <button class="btn-primary" style="flex:1;" onclick="newChat()">+ Nueva charla</button>
-      <button class="btn-secondary icon-square" onclick="openRpModal()" title="Fichas de Roleplay">🎭</button>
+      <button id="sidebar-new-btn" class="btn-primary" style="flex:1;" onclick="createNewItemForActiveView()">+ Nueva charla</button>
+      <button id="sidebar-rp-btn" class="btn-secondary icon-square" onclick="openRpModal()" title="Fichas de Roleplay">🎭</button>
     </div>
 
     <div id="chat-list"></div>
@@ -82,7 +82,7 @@
       </div>
     </section>
 
-    <!-- VISTA 2: LABORATORIO DE LoRAs (2 FASES) -->
+    <!-- VISTA 2: LABORATORIO DE LoRAs (2 FASES + HISTORIAL PROPIO) -->
     <section id="view-lora" class="view-panel">
       <div class="studio-scroll">
         <!-- CONFIGURACIÓN COMPACTA -->
@@ -118,10 +118,10 @@
         <!-- MESA DE IDEAS & ARMADO GUIADO -->
         <div class="studio-card">
           <div class="studio-head">
-            <h3>Mesa de Escena</h3>
+            <h3 id="studio-session-title">Mesa de Escena</h3>
             <div class="row-flex" style="gap:6px;">
               <span id="studio-phase-badge" class="badge-soft">Fase: Ideando</span>
-              <button class="btn-chip" onclick="clearStudioChat()">Nueva</button>
+              <button class="btn-chip" onclick="newStudioSession()">+ Nueva</button>
             </div>
           </div>
 
@@ -130,10 +130,10 @@
           <div id="studio-preview-bar" style="display:none; flex-wrap:wrap; gap:8px;"></div>
 
           <div class="gemini-input-pill compact">
-            <input type="file" id="studio-file-input" multiple accept="image/*" style="display:none" onchange="handleStudioFiles(event)">
-            <button class="icon-btn" title="Adjuntar imagen de referencia" onclick="document.getElementById('studio-file-input').click()">+</button>
+            <input type="file" id="studio-file-input" multiple accept="image/*,.pdf,.docx,.txt,.md,.py,.json,.csv,.js,.html,.css,.xml,.log" style="display:none" onchange="handleStudioFiles(event)">
+            <button class="icon-btn" title="Adjuntar imagen, PDF o documento" onclick="document.getElementById('studio-file-input').click()">+</button>
             <button id="studio-web-btn" class="icon-btn" title="Buscar tags/referencia web (solo esta consulta)" onclick="toggleStudioWebSearch()">🌐</button>
-            <textarea id="studio-chat-input" rows="1" placeholder="Describe la escena, sube una ref o responde 'sí' para compilar..." onkeydown="handleStudioKey(event)" oninput="autoGrow(this)"></textarea>
+            <textarea id="studio-chat-input" rows="1" placeholder="Describe la escena, sube imagen/PDF o responde 'sí'..." onkeydown="handleStudioKey(event)" oninput="autoGrow(this)"></textarea>
             <button class="icon-btn send-btn" title="Enviar" onclick="sendStudioMessage()">↑</button>
           </div>
 
@@ -188,8 +188,8 @@
 
       <label>PROVEEDOR ACTIVO</label>
       <select id="cfg-provider" onchange="onProviderChange()">
-        <option value="chutes">Chutes AI (Uncensored — DeepSeek / Gemma 4 31B / Qwen / GLM)</option>
-        <option value="gemini">Google AI Studio (Free / BLOCK_NONE)</option>
+        <option value="chutes">Chutes AI (Uncensored — DeepSeek 1214 / GLM 5.3 / Gemma / Qwen)</option>
+        <option value="gemini">Google AI Studio (Gemini Helium / 4 / 3.8 Flash)</option>
         <option value="custom">Custom Endpoint (OpenAI Compatible)</option>
       </select>
 
@@ -202,7 +202,7 @@
       <input type="password" id="cfg-key" placeholder="cpk_...">
 
       <label>MODELO PERSONALIZADO (OPCIONAL)</label>
-      <input type="text" id="cfg-custom-model" placeholder="ej: coder3101/gemma-4-31B-it-heretic-TEE">
+      <input type="text" id="cfg-custom-model" placeholder="ej: dealignai/DeepSeek-V4.1-Flash-1214-UNCENSORED-TEE">
 
       <div class="row-flex">
         <div style="flex:1;">
@@ -314,6 +314,6 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="app.js?v=17"></script>
+  <script src="app.js?v=18"></script>
 </body>
 </html>
