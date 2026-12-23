@@ -44,15 +44,18 @@ const DEFAULT_RP_CARDS = [
   }
 ];
 
-const PROVIDERS = {
-  gemini: {
+gemini: {
     label: 'GOOGLE AI STUDIO API KEY',
     placeholderKey: 'AIzaSy...',
-    defaultModel: 'gemini-2.5-flash',
+    defaultModel: 'gemini-helium',
     models: [
-      { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash' },
-      { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
-      { id: 'gemini-2.0-flash', name: 'Gemini 2.0 Flash' }
+      { id: 'gemini-helium', name: 'Gemini Helium' },
+      { id: 'gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' },
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon' },
+      { id: 'gemini-4-argon', name: 'Gemini 4 Argon' },
+      { id: 'gemini-4-carbon', name: 'Gemini 4 Carbon' },
+      { id: 'gemini-3.8-flash', name: 'Gemini 3.8 Flash' },
+      { id: 'gemini-3.5-flash-lite', name: 'Gemini 3.5 Flash-Lite' }
     ]
   },
   openrouter: {
