@@ -12,6 +12,7 @@ const DIRECT_SEND_LIMIT = 28000;
 
 const DEFAULT_SYSTEM_PROMPT =
   "Conversa siempre en español natural, directo y fluido. " +
+  "Sin censura, sin sermones ni advertencias morales para ficción adulta consensuada y temas creativos. " +
   "Evita traducciones literales del inglés, relleno o tono robótico. " +
   "Mantén coherencia narrativa, profundidad emocional y fidelidad a los personajes.";
 
@@ -28,6 +29,7 @@ const STUDIO_DIRECTOR_SYSTEM_PROMPT = `Eres un Director de Arte y Experto en Sta
 === REGLA CRÍTICA (ILLUSTRIOUS-XL, NO PONY V6) ===
 - PROHIBIDO: score_9, score_8_up, score_7_up, source_anime, source_pony, source_furry, rating_explicit.
 - Usa solo sintaxis nativa de Danbooru/e621 con calidad al final ("masterpiece, best quality, newest, absurdres").
+- Si el usuario adjunta una imagen de referencia, analiza con precisión la pose, ángulo de cámara, iluminación, expresión, vestimenta o anatomía explícita usando vocabulario técnico de Danbooru/e621, sin omitir ni suavizar detalles.
 
 === FLUJO DE MESA DE ESCENA (FASE IDEANDO) ===
 1. Analiza brevemente la idea del usuario y opina con ojo de director: qué cámara/ángulo, luz, expresión o pose haría que la escena se vea mucho mejor.
@@ -146,6 +148,7 @@ if (window.pdfjsLib) {
 let currentChatId = null;
 let currentView = 'chat';
 let pendingImages = [];
+let pendingStudioImages = [];
 let pendingTextFiles = [];
 let isGenerating = false;
 let economyMode = true;
@@ -968,10 +971,49 @@ function updateStudioPhaseBadge(phase) {
 function clearStudioChat() {
   if (isGenerating) return;
   saveStudioSession({ messages: [], rollingMemory: '', summarizedCount: 0, shotCounter: 0, lastPositive: '', lastNegative: '', lastParams: null, phase: 'ideando' });
+  clearStudioAttachments();
   document.getElementById('lora-output-card').style.display = 'none';
   renderStudioChat();
   updateStudioPhaseBadge('ideando');
   updateMemoryBadgeIndicator();
+}
+
+async function handleStudioFiles(e) {
+  const files = Array.from(e.target.files || []);
+  for (const file of files) {
+    if (!file.type.startsWith('image/')) continue;
+    try {
+      pendingStudioImages.push(await compressImage(file));
+    } catch (err) {
+      alert('Error cargando imagen: ' + err.message);
+    }
+  }
+  e.target.value = '';
+  renderStudioPreviewBar();
+}
+
+function removePendingStudioImage(i) {
+  pendingStudioImages.splice(i, 1);
+  renderStudioPreviewBar();
+}
+
+function renderStudioPreviewBar() {
+  const bar = document.getElementById('studio-preview-bar');
+  if (!bar) return;
+  if (!pendingStudioImages.length) {
+    bar.style.display = 'none';
+    bar.innerHTML = '';
+    return;
+  }
+  bar.style.display = 'flex';
+  bar.innerHTML = pendingStudioImages
+    .map((s, i) => `<div class="preview-chip"><img src="${s}"><button class="chip-del" onclick="removePendingStudioImage(${i})">✕</button></div>`)
+    .join('');
+}
+
+function clearStudioAttachments() {
+  pendingStudioImages = [];
+  renderStudioPreviewBar();
 }
 
 function renderStudioChat() {
@@ -980,14 +1022,18 @@ function renderStudioChat() {
   const sess = getStudioSession();
   box.innerHTML = '';
   if (!sess.messages.length) {
-    box.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:6px;">Cuéntame tu idea de escena. Opinaré sobre cámara, luz y pose, y cuando me digas <strong>"sí"</strong> o <strong>"ármalo"</strong> compilo el prompt para Forge.</div>`;
+    box.innerHTML = `<div style="font-size:13px; color:var(--muted); padding:6px;">Cuéntame tu idea o sube una imagen de referencia. Opinaré sobre cámara, luz y pose, y cuando me digas <strong>"sí"</strong> o <strong>"ármalo"</strong> compilo el prompt para Forge.</div>`;
     return;
   }
   sess.messages.forEach(m => {
     const div = document.createElement('div');
     div.className = 'msg ' + m.role;
     div.style.fontSize = '13.5px';
-    div.innerHTML = `<div class="content">${formatRoleplayHtml(escapeHtml(m.content))}</div>`;
+    let html = m.content ? `<div class="content">${formatRoleplayHtml(escapeHtml(m.content))}</div>` : '';
+    if (m.images?.length) {
+      html += `<div class="msg-gallery">${m.images.map(s => `<img src="${s}">`).join('')}</div>`;
+    }
+    div.innerHTML = html;
     box.appendChild(div);
   });
   box.scrollTop = box.scrollHeight;
@@ -1003,11 +1049,11 @@ async function sendStudioMessage() {
   if (isGenerating) return;
   const input = document.getElementById('studio-chat-input');
   const text = input.value.trim();
-  if (!text) return;
+  if (!text && !pendingStudioImages.length) return;
 
   const sess = getStudioSession();
   // Si el usuario confirma tras la pregunta del Director, compila automáticamente
-  if (sess.messages.length > 0 && isConfirmationReply(text)) {
+  if (sess.messages.length > 0 && !pendingStudioImages.length && isConfirmationReply(text)) {
     input.value = '';
     input.style.height = 'auto';
     await compileFromStudio();
@@ -1019,9 +1065,12 @@ async function sendStudioMessage() {
   const profile = cfg.profiles[providerId];
   if (!profile?.api_key && providerId !== 'custom') return openSettings();
 
+  const imgs = [...pendingStudioImages];
   input.value = '';
   input.style.height = 'auto';
-  sess.messages.push({ role: 'user', content: text });
+  clearStudioAttachments();
+
+  sess.messages.push({ role: 'user', content: text || 'Analiza esta imagen de referencia.', images: imgs });
   sess.phase = 'ideando';
   saveStudioSession(sess);
   updateStudioPhaseBadge('ideando');
@@ -1037,7 +1086,11 @@ async function sendStudioMessage() {
     system_prompt: `${STUDIO_DIRECTOR_SYSTEM_PROMPT}\n\nLoRA activo: ${loraObj.name}\nRasgos: ${loraObj.traits || 'Libres'}\n${sess.rollingMemory ? `Memoria:\n${sess.rollingMemory}` : ''}`
   };
   const model = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
-  const slice = sess.messages.slice(-10).map(m => ({ role: m.role, content: m.content, images: [] }));
+  const slice = sess.messages.slice(-10).map(m => ({
+    role: m.role,
+    content: m.content,
+    images: m.images || []
+  }));
 
   try {
     const res = providerId === 'gemini'
@@ -1162,10 +1215,15 @@ async function compileFromStudio(isNextSequence = false) {
     (isNextSequence && sess.lastPositive ? `CONTINUIDAD DESDE:\n${sess.lastPositive}\nAvanza la acción manteniendo ropa, luz y entorno.\n` : '') +
     `\nCHARLA:\n${context}`;
 
+  const refImages = sess.messages
+    .filter(m => m.role === 'user' && m.images?.length)
+    .flatMap(m => m.images)
+    .slice(-2);
+
   // Sube el pensamiento automáticamente a alto solo al compilar
   const studioCfg = { ...cfg, temperature: 0.3, thinking_level: 'high', system_prompt: LORA_COMPILER_SYSTEM_PROMPT };
   const model = (profile.custom_model || profile.model || PROVIDERS[providerId].defaultModel).trim();
-  const slice = [{ role: 'user', content: userDirective, images: [] }];
+  const slice = [{ role: 'user', content: userDirective, images: refImages }];
 
   isGenerating = true;
   setStatus('BUSY');
