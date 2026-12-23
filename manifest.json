@@ -1,10 +1,10 @@
 {
-  "name": "Loonyx Mobile",
+  "name": "Loonyx AI Workspace",
   "short_name": "Loonyx",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#07080d",
-  "theme_color": "#07080d",
+  "background_color": "#0d0e12",
+  "theme_color": "#0d0e12",
   "orientation": "portrait",
   "icons": [
     {
